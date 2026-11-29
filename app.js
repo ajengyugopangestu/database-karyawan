@@ -300,6 +300,7 @@ function showPage(page) {
 
     if (page === "employees") renderEmployees();
     if (page === "attendance") loadAttendancePage().catch(error => showToast(error.message || "Gagal memuat absensi."));
+    if (page === "leave") loadLeavePage().catch(error => showToast(error.message || "Gagal memuat pengajuan cuti."));
     if (page === "users") loadUsers().catch(error => showToast(error.message || "Gagal memuat akun pengguna."));
 
     window.scrollTo({
@@ -1193,8 +1194,8 @@ function updatePunchButtons() {
 }
 async function loadAttendancePage() {
     if (!currentUser) return;
-    const month = jakartaMonth();
-    if ($("attendanceMonth")) $("attendanceMonth").value = month;
+    const month = currentUser.role === "user" ? jakartaMonth() : ($("attendanceMonth")?.value || jakartaMonth());
+    if ($("attendanceMonth") && !$("attendanceMonth").value) $("attendanceMonth").value = month;
     if ($("attendanceTodayLabel")) $("attendanceTodayLabel").textContent = new Intl.DateTimeFormat("id-ID", {
         timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric"
     }).format(new Date());
@@ -1262,6 +1263,74 @@ if ($("submitCheckIn")) $("submitCheckIn").addEventListener("click", () => submi
 if ($("submitCheckOut")) $("submitCheckOut").addEventListener("click", () => submitAttendancePunch("check-out"));
 if ($("attendanceRefresh")) $("attendanceRefresh").addEventListener("click", () => loadAttendancePage().catch(e => showToast(e.message)));
 window.addEventListener("pagehide", stopAttendanceCamera);
+
+
+/* ======================================
+   ANNUAL LEAVE MODULE
+====================================== */
+function leaveStatusLabel(status) {
+    return ({pending:"Menunggu",approved:"Disetujui",rejected:"Ditolak",cancelled:"Dibatalkan"})[status] || status;
+}
+async function loadLeavePage() {
+    if (!currentUser) return;
+    const yearSelect = $("leaveYear");
+    const currentYear = new Date().getFullYear();
+    if (yearSelect && !yearSelect.options.length) {
+        for (let year=currentYear-1; year<=currentYear+1; year++) {
+            const option=document.createElement("option");option.value=String(year);option.textContent=String(year);yearSelect.appendChild(option);
+        }
+        yearSelect.value=String(currentYear);
+    }
+    $("leaveEmployeeWrap").hidden = !canManageEmployees;
+    if (canManageEmployees) {
+        $("leaveEmployee").innerHTML='<option value="">Pilih karyawan</option>'+employees.map(e=>'<option value="'+escapeHTML(e.id)+'">'+escapeHTML(e.name)+' · '+escapeHTML(e.nik)+'</option>').join("");
+    }
+    const year=yearSelect?.value||String(currentYear);
+    const result=await apiRequest("/api/leave-requests?year="+encodeURIComponent(year),{method:"GET"});
+    const balances=result.balances||[];
+    $("leaveBalanceCards").innerHTML=balances.map(item=>`
+      <article class="stat-card leave-balance-card"><div class="stat-label">${escapeHTML(item.name||"Kuota Cuti")}</div>
+      <div class="stat-value">${item.remaining}<small> / ${item.quota} hari tersisa</small></div>
+      <div class="leave-progress"><i style="width:${item.quota?Math.max(0,Math.min(100,(item.approved/item.quota)*100)):0}%"></i></div>
+      <div class="leave-eligibility">${item.eligible?"Kuota tahunan 12 hari · Disetujui: "+item.approved+" · Menunggu: "+item.pending:"Belum memenuhi masa kerja lebih dari 1 tahun."}</div></article>
+    `).join("")||'<div class="notice">Data karyawan belum terhubung dengan akun ini.</div>';
+    const rows=result.requests||[];
+    $("leaveRows").innerHTML=rows.length?rows.map(item=>`
+      <tr><td>${escapeHTML(item.name||"—")}<span class="leave-sub">${escapeHTML(item.nik||"")}</span></td>
+      <td>${formatDate(item.startDate)} – ${formatDate(item.endDate)}</td><td>${Number(item.days)||0}</td>
+      <td>${escapeHTML(item.reason||"")}</td><td><span class="leave-status leave-${escapeHTML(item.status)}">${leaveStatusLabel(item.status)}</span></td>
+      <td>${escapeHTML(item.decisionNote||"—")}</td>
+      <td>${canManageEmployees&&item.status==="pending"?'<div class="leave-actions"><button class="action-btn" data-leave-decision="approved" data-leave-id="'+escapeHTML(item.id)+'">Setujui</button><button class="action-btn delete" data-leave-decision="rejected" data-leave-id="'+escapeHTML(item.id)+'">Tolak</button></div>':"—"}</td></tr>
+    `).join(""):'<tr><td colspan="7">Belum ada pengajuan cuti pada tahun ini.</td></tr>';
+}
+if ($("leaveYear")) $("leaveYear").addEventListener("change",()=>loadLeavePage().catch(e=>showToast(e.message)));
+if ($("leaveForm")) $("leaveForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    $("leaveFormMessage").textContent="";
+    const button=$("leaveForm").querySelector('button[type="submit"]');
+    button.disabled=true;button.textContent="Mengirim...";
+    try{
+      const payload={startDate:$("leaveStart").value,endDate:$("leaveEnd").value,reason:$("leaveReason").value.trim()};
+      if(canManageEmployees)payload.employeeId=$("leaveEmployee").value;
+      const result=await apiRequest("/api/leave-requests",{method:"POST",body:JSON.stringify(payload)});
+      $("leaveForm").reset();
+      $("leaveFormMessage").textContent=result.message;
+      await loadLeavePage();
+      showToast(result.message);
+    }catch(error){$("leaveFormMessage").textContent=error.message||"Pengajuan cuti gagal dikirim.";}
+    finally{button.disabled=false;button.textContent="Kirim Pengajuan";}
+});
+if ($("leaveRows")) $("leaveRows").addEventListener("click",async event=>{
+    const button=event.target.closest("[data-leave-decision]");
+    if(!button||!canManageEmployees)return;
+    button.disabled=true;
+    try{
+      const result=await apiRequest("/api/leave-requests/"+encodeURIComponent(button.dataset.leaveId),{
+        method:"PUT",body:JSON.stringify({status:button.dataset.leaveDecision})
+      });
+      showToast(result.message);await loadLeavePage();
+    }catch(error){showToast(error.message||"Keputusan cuti gagal disimpan.");button.disabled=false;}
+});
 
 // ======================================
 // INISIALISASI APLIKASI
