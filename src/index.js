@@ -475,7 +475,7 @@ async function handleApi(request, env) {
   const user = await currentUser(request, env);
   if (!user) return json({ success: false, message: "Silakan login." }, 401);
   // FOTO KARYAWAN DISIMPAN DI D1
-  const employeePhotoMatch = path.match(/^\/api\/employees\/(\\d+)\/photo$/);
+  const employeePhotoMatch = path.match(/^\/api\/employees\/(\d+)\/photo$/);
   if (employeePhotoMatch && ["GET", "POST", "DELETE"].includes(method)) {
     const employeeId = Number(employeePhotoMatch[1]);
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (employee_id INTEGER PRIMARY KEY, data_url TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE)`).run();
