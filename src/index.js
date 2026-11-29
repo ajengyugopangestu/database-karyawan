@@ -713,6 +713,25 @@ async function handleApi(request, env) {
     return json({ success:true, message:"Check-out berhasil dicatat.", date:now.date, time:now.time, action, employee:{nik:employee.nik,name:employee.name} });
   }
 
+  const attendancePhotoMatch = path.match(/^\\/api\\/attendance\\/(\\d+)\\/photo\\/(check-in|check-out)$/);
+  if (attendancePhotoMatch && method === "GET") {
+    await ensureAttendanceTable(env);
+    const record = await env.DB.prepare("SELECT employee_id, check_in_photo, check_out_photo FROM attendance WHERE id=?")
+      .bind(Number(attendancePhotoMatch[1])).first();
+    if (!record) return json({success:false,message:"Catatan absensi tidak ditemukan."},404);
+    if (!canManage(user)) {
+      const own = await env.DB.prepare("SELECT id FROM employees WHERE LOWER(TRIM(name))=LOWER(TRIM(?)) LIMIT 2").bind(user.full_name || "").all();
+      if (own.results.length !== 1 || Number(own.results[0].id) !== Number(record.employee_id)) {
+        return json({success:false,message:"Anda tidak memiliki akses ke foto absensi ini."},403);
+      }
+    }
+    const dataUrl = attendancePhotoMatch[2] === "check-in" ? record.check_in_photo : record.check_out_photo;
+    if (!dataUrl || !dataUrl.startsWith("data:image/jpeg;base64,")) return json({success:false,message:"Foto bukti tidak tersedia."},404);
+    const binary = atob(dataUrl.slice(dataUrl.indexOf(",")+1));
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    return new Response(bytes, {headers:{"Content-Type":"image/jpeg","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+  }
+
   if (path === "/api/attendance" && method === "GET") {
     await ensureAttendanceTable(env);
     const month = url.searchParams.get("month") || new Date().toISOString().slice(0, 7);
