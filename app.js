@@ -1205,7 +1205,7 @@ async function loadAttendancePage() {
         $("userAttendanceRows").innerHTML = attendanceRecords.length ? attendanceRecords.map(item => `
             <tr><td>${formatDate(item.attendanceDate)}</td><td><span class="attendance-status status-hadir">Hadir</span></td>
             <td>${escapeHTML(item.checkIn || "—")}</td><td>${escapeHTML(item.checkOut || "—")}</td>
-            <td>${item.hasCheckInPhoto ? "Check-in ✓" : "—"} ${item.hasCheckOutPhoto ? " / Check-out ✓" : ""}</td></tr>
+            <td>${item.hasCheckInPhoto ? '<a href="/api/attendance/'+item.id+'/photo/check-in" target="_blank" rel="noopener">Check-in</a>' : "—"} ${item.hasCheckOutPhoto ? ' / <a href="/api/attendance/'+item.id+'/photo/check-out" target="_blank" rel="noopener">Check-out</a>' : ""}</td></tr>
         `).join("") : '<tr><td colspan="5" class="empty-state">Belum ada absensi pada bulan ini.</td></tr>';
         updatePunchButtons();
         return;
@@ -1220,7 +1220,7 @@ async function loadAttendancePage() {
     $("attendanceRows").innerHTML = rows.length ? rows.map(item => `
       <tr><td>${formatDate(item.attendanceDate)}</td><td>${escapeHTML(item.nik)}</td><td>${escapeHTML(item.name)}</td>
       <td>${escapeHTML(item.department || "—")}</td><td><span class="attendance-status status-${String(item.status).toLowerCase()}">${escapeHTML(item.status)}</span></td>
-      <td>${escapeHTML(item.checkIn || "—")}</td><td>${escapeHTML(item.checkOut || "—")}</td><td>${escapeHTML(item.notes || "—")}</td><td>—</td></tr>
+      <td>${escapeHTML(item.checkIn || "—")}</td><td>${escapeHTML(item.checkOut || "—")}</td><td>${escapeHTML(item.notes || "—")}<div class="leave-actions">${item.hasCheckInPhoto?'<a class="action-btn" href="/api/attendance/'+item.id+'/photo/check-in" target="_blank" rel="noopener">Foto Masuk</a>':""}${item.hasCheckOutPhoto?'<a class="action-btn" href="/api/attendance/'+item.id+'/photo/check-out" target="_blank" rel="noopener">Foto Pulang</a>':""}</div></td><td>—</td></tr>
     `).join("") : '<tr><td colspan="9">Belum ada catatan absensi pada periode ini.</td></tr>';
 }
 async function submitAttendancePunch(action) {
