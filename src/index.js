@@ -683,6 +683,7 @@ async function handleApi(request, env) {
 
   // ABSENSI HARIAN DAN REKAP BULANAN
   if (path === "/api/attendance/punch" && method === "POST") {
+    if (canManage(user)) return json({ success:false, message:"Fitur check-in/check-out mandiri hanya tersedia untuk akun User." },403);
     await ensureAttendanceTable(env);
     const body = await readBody(request);
     const action = String(body?.action || "");
