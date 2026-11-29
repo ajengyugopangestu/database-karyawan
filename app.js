@@ -1019,19 +1019,22 @@ async function generateEmployeeQRCode() {
         });
 
         // Tempatkan logo resmi perusahaan di tengah QR dengan latar putih.
-        // QR tetap menggunakan level koreksi error H agar mudah dipindai.
+        // Gunakan fillRect agar kompatibel dengan browser yang belum mendukung roundRect.
         const qrCanvas = qrContainer.querySelector("canvas");
         if (qrCanvas) {
             try {
                 const logo = new Image();
                 logo.crossOrigin = "anonymous";
-                logo.src = "/api/public-company-logo";
-                await new Promise((resolve, reject) => {
+                const logoLoaded = new Promise((resolve, reject) => {
                     logo.onload = resolve;
                     logo.onerror = () => reject(new Error("Logo perusahaan tidak dapat dimuat."));
                 });
+                logo.src = "/api/public-company-logo";
+                await logoLoaded;
 
                 const ctx = qrCanvas.getContext("2d");
+                if (!ctx) throw new Error("Canvas QR tidak dapat diakses.");
+
                 const logoSize = 44;
                 const padding = 8;
                 const centerX = qrCanvas.width / 2;
@@ -1040,17 +1043,12 @@ async function generateEmployeeQRCode() {
 
                 ctx.save();
                 ctx.fillStyle = "#ffffff";
-                ctx.strokeStyle = "#ffffff";
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.roundRect(
+                ctx.fillRect(
                     centerX - boxSize / 2,
                     centerY - boxSize / 2,
                     boxSize,
-                    boxSize,
-                    8
+                    boxSize
                 );
-                ctx.fill();
                 ctx.drawImage(
                     logo,
                     centerX - logoSize / 2,
@@ -1060,8 +1058,11 @@ async function generateEmployeeQRCode() {
                 );
                 ctx.restore();
             } catch (logoError) {
-                console.warn("Logo tidak dapat ditambahkan ke QR:", logoError);
+                console.error("Logo tidak dapat ditambahkan ke QR:", logoError);
+                showToast("QR dibuat, tetapi logo gagal dimuat. Periksa endpoint logo.");
             }
+        } else {
+            console.error("Canvas QR tidak ditemukan; logo tidak dapat ditempelkan.");
         }
 
         $("qrcodeNumber").textContent = employee.nik;
