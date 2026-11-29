@@ -417,9 +417,65 @@ async function handleApi(request, env) {
     });
   }
 
+  // PROFIL KARYAWAN PUBLIK MELALUI TOKEN QR (TANPA LOGIN)
+  if (path === "/api/public-profile" && method === "GET") {
+    const token = String(url.searchParams.get("token") || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+      return json({ success: false, message: "Tautan profil tidak valid." }, 400);
+    }
+
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_qr_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
+
+    const profile = await env.DB.prepare(`
+      SELECT e.*
+      FROM employee_qr_tokens q
+      JOIN employees e ON e.id = q.employee_id
+      WHERE q.token_hash = ?
+      LIMIT 1
+    `).bind(await sha256(token)).first();
+
+    if (!profile) {
+      return json({ success: false, message: "Profil tidak ditemukan atau tautan QR sudah tidak berlaku." }, 404);
+    }
+
+    return json({ success: true, employee: employeeResponse(profile) });
+  }
+
   // SEMUA ENDPOINT SETELAH INI MEMERLUKAN LOGIN
   const user = await currentUser(request, env);
   if (!user) return json({ success: false, message: "Silakan login." }, 401);
+  // MEMBUAT TAUTAN QR PROFIL KARYAWAN (ADMIN/HR)
+  const qrTokenMatch = path.match(/^\/api\/employees\/(\d+)\/qr-token$/);
+  if (qrTokenMatch && method === "POST") {
+    if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat membuat QR Code." }, 403);
+
+    const employeeId = Number(qrTokenMatch[1]);
+    const employee = await env.DB.prepare("SELECT id FROM employees WHERE id = ? LIMIT 1").bind(employeeId).first();
+    if (!employee) return json({ success: false, message: "Data karyawan tidak ditemukan." }, 404);
+
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_qr_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
+
+    const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+    const publicToken = base64url(tokenBytes);
+    await env.DB.prepare(
+      "INSERT INTO employee_qr_tokens (employee_id, token_hash) VALUES (?, ?)"
+    ).bind(employeeId, await sha256(publicToken)).run();
+
+    return json({ success: true, token: publicToken, message: "QR Code profil berhasil dibuat." }, 201);
+  }
+
 
   // PENGGUNA MENGGANTI PASSWORD SENDIRI
   if (path === "/api/change-password" && method === "POST") {
