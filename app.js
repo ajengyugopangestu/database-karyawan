@@ -645,6 +645,9 @@ function refresh() {
 
 function openModal(employee = null) {
     $("employeeForm").reset();
+    $("photoInput").value = "";
+    $("photoPreview").hidden = true;
+    $("photoPreview").removeAttribute("src");
     $("formError").textContent = "";
 
     $("editId").value = employee?.id || "";
@@ -668,6 +671,18 @@ function closeModal() {
     document.body.style.overflow = "";
 }
 
+async function compressEmployeePhoto(file) {
+    if (!file) return null;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Format foto harus JPG, PNG, atau WebP.");
+    if (file.size > 8 * 1024 * 1024) throw new Error("Ukuran file asli maksimal 8 MB.");
+    const source = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error("Gagal membaca foto.")); reader.readAsDataURL(file); });
+    const image = await new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error("Foto tidak dapat dibuka.")); img.src = source; });
+    const scale = Math.min(1, 640 / Math.max(image.width, image.height)); const canvas = document.createElement("canvas"); canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale)); canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    let quality = 0.82, dataUrl = canvas.toDataURL("image/jpeg", quality); while (dataUrl.length > 600000 && quality > 0.45) { quality -= 0.08; dataUrl = canvas.toDataURL("image/jpeg", quality); }
+    if (dataUrl.length > 650000) throw new Error("Foto masih terlalu besar setelah kompresi. Pilih foto lain."); return dataUrl;
+}
+$("photoInput").addEventListener("change", async () => { const file = $("photoInput").files?.[0]; if (!file) { $("photoPreview").hidden = true; return; } try { $("photoPreview").src = await compressEmployeePhoto(file); $("photoPreview").hidden = false; } catch (error) { $("photoInput").value = ""; $("photoPreview").hidden = true; $("formError").textContent = error.message; } });
+
 function readForm() {
     const data = {};
 
@@ -685,7 +700,10 @@ function readForm() {
 function openDetail(employee) {
     detailEmployeeId = employee.id;
 
-    $("detailAvatar").textContent = initials(employee.name);
+    $("detailInitials").textContent = initials(employee.name);
+    $("detailPhoto").hidden = true; $("detailPhoto").removeAttribute("src");
+    if (employee.photoUrl) { $("detailPhoto").src = employee.photoUrl + "?v=" + encodeURIComponent(employee.updatedAt || employee.id); $("detailPhoto").hidden = false; }
+    $("detailPhoto").onerror = () => { $("detailPhoto").hidden = true; };
 
     const rows = [
         ["Nama", employee.name],
@@ -933,9 +951,13 @@ $("employeeForm").addEventListener("submit", async e => {
     if (!canManageEmployees) return showToast("Anda tidak memiliki izin untuk mengubah data.");
     try {
         const result = await apiRequest(id ? `/api/employees/${encodeURIComponent(id)}` : "/api/employees", {
-            method: id ? "PUT" : "POST",
-            body: JSON.stringify(data)
+            method: id ? "PUT" : "POST", body: JSON.stringify(data)
         });
+        const selectedPhoto = $("photoInput").files?.[0];
+        if (selectedPhoto) {
+            const employeeId = id || result.id;
+            await apiRequest(`/api/employees/${encodeURIComponent(employeeId)}/photo`, { method: "POST", body: JSON.stringify({ dataUrl: await compressEmployeePhoto(selectedPhoto) }) });
+        }
         closeModal();
         await loadEmployees();
         showToast(result.message || "Data karyawan berhasil disimpan.");
