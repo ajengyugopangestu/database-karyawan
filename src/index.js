@@ -268,6 +268,33 @@ async function recordFailedLogin(env, attemptKey, now) {
   return blockedUntil || 0;
 }
 
+
+async function ensureAuditLogTable(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    username TEXT NOT NULL DEFAULT '',
+    full_name TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    method TEXT NOT NULL DEFAULT '',
+    endpoint TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+
+async function writeAuditLog(env, user, request, action, description) {
+  await ensureAuditLogTable(env);
+  await env.DB.prepare(`INSERT INTO audit_logs
+    (user_id, username, full_name, role, action, description, method, endpoint, ip_address)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(user?.id || null, user?.username || '', user?.full_name || '', user?.role || '',
+    action, description, request.method, new URL(request.url).pathname,
+    request.headers.get('CF-Connecting-IP') || '').run();
+}
+
 async function ensureAttendanceTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS attendance (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -478,6 +505,7 @@ async function handleApi(request, env) {
     ).bind(attemptKey).run();
 
     const token = await createSession(env, user.id);
+    await writeAuditLog(env, user, request, "LOGIN", "Pengguna berhasil login ke PeopleDesk.");
 
     return json({
       success: true,
@@ -496,6 +524,8 @@ async function handleApi(request, env) {
   if (path === "/api/logout" && method === "POST") {
     const token = getCookie(request, COOKIE_NAME);
     if (token) {
+      const actor = await env.DB.prepare(`SELECT u.id, u.username, u.full_name, u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? LIMIT 1`).bind(await sha256(token)).first();
+      if (actor) await writeAuditLog(env, actor, request, "LOGOUT", "Pengguna keluar dari PeopleDesk.");
       await env.DB.prepare(
         "DELETE FROM sessions WHERE token_hash = ?"
       ).bind(await sha256(token)).run();
@@ -1232,6 +1262,22 @@ async function handleApi(request, env) {
     return json({ success: true, message: `Akun "${target.username}" berhasil dihapus. Data karyawan dan riwayat absensi tetap tersimpan.` });
   }
 
+
+  // AUDIT LOG: HANYA ADMIN YANG DAPAT MELIHAT RIWAYAT AKTIVITAS
+  if (path === "/api/audit-logs" && method === "GET") {
+    if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat melihat Audit Log." }, 403);
+    await ensureAuditLogTable(env);
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+    const search = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+    const rows = await env.DB.prepare(`
+      SELECT id, username, full_name, role, action, description, method, endpoint, ip_address, created_at
+      FROM audit_logs
+      WHERE (? = '' OR username LIKE ? OR full_name LIKE ? OR action LIKE ? OR description LIKE ?)
+      ORDER BY id DESC LIMIT ?
+    `).bind(search, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, limit).all();
+    return json({ success: true, logs: rows.results });
+  }
+
   return json({ success: false, message: "Endpoint tidak ditemukan." }, 404);
 }
 
@@ -1241,7 +1287,22 @@ export default {
 
     if (url.pathname.startsWith("/api/")) {
       try {
-        return await handleApi(request, env);
+        const response = await handleApi(request, env);
+        // Catat setiap aksi tulis yang berhasil pada endpoint API terautentikasi.
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && response.ok && !["/api/login", "/api/setup-admin", "/api/reset-admin-password", "/api/logout"].includes(url.pathname)) {
+          try {
+            const token = getCookie(request, COOKIE_NAME);
+            if (token) {
+              const actor = await env.DB.prepare(`SELECT u.id, u.username, u.full_name, u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? LIMIT 1`).bind(await sha256(token)).first();
+              if (actor) {
+                const labels = { "/api/employees": "Data karyawan", "/api/users": "Akun pengguna", "/api/attendance": "Absensi", "/api/leave-requests": "Pengajuan cuti" };
+                const action = request.method === "POST" ? "CREATE" : request.method === "PUT" || request.method === "PATCH" ? "UPDATE" : "DELETE";
+                await writeAuditLog(env, actor, request, action, (labels[url.pathname] || url.pathname) + " — aksi " + action.toLowerCase() + " berhasil");
+              }
+            }
+          } catch (auditError) { console.error("PeopleDesk audit log error:", auditError); }
+        }
+        return response;
       } catch (error) {
         console.error("PeopleDesk API error:", error);
         return json({
