@@ -457,8 +457,8 @@ async function handleApi(request, env) {
     if (!user) return json({ success: false, message: "Silakan login." }, 401);
     const normalizeName = value => String(value || "")
       .normalize("NFKC")
-      .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, " ")
+      .replace(/\s+/g, " ")
       .trim()
       .toLocaleLowerCase("id-ID");
     const rows = await env.DB.prepare("SELECT * FROM employees").all();
