@@ -72,7 +72,22 @@
         const response=await fetch("/api/public-profile?token="+encodeURIComponent(token),{headers:{"Accept":"application/json"},cache:"no-store"});
         const result=await response.json().catch(()=>({}));
         if(!response.ok||!result.success)throw new Error(result.message||"Profil tidak ditemukan.");
-        renderProfile(result.employee);
+        currentEmployee=result.employee;
+        // Fallback: jika data foto tidak ikut dalam respons profil, ambil melalui endpoint foto khusus.
+        if(!currentEmployee.photoDataUrl){
+          try{
+            const photoResponse=await fetch("/api/public-profile-photo?token="+encodeURIComponent(token),{cache:"no-store"});
+            if(photoResponse.ok){
+              const photoBlob=await photoResponse.blob();
+              if(photoBlob.type.startsWith("image/")){
+                currentEmployee.photoDataUrl=await new Promise((resolve,reject)=>{
+                  const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(photoBlob);
+                });
+              }
+            }
+          }catch(photoError){console.warn("Foto profil tidak dapat diambil:",photoError)}
+        }
+        renderProfile(currentEmployee);
       }catch(error){showError(error.message||"Terjadi kesalahan saat memuat profil.")}
     }
     function showError(message){$("loadingState").hidden=true;$("profileContent").hidden=true;$("errorMessage").textContent=message;$("errorState").hidden=false}
@@ -84,7 +99,12 @@
       $("profilePhoto").hidden=true;
       $("profilePhoto").onload=()=>{photoReady=true;$("profilePhoto").hidden=false;$("avatarInitials").hidden=true};
       $("profilePhoto").onerror=()=>{photoReady=false;$("profilePhoto").hidden=true;$("avatarInitials").hidden=false};
-      if(employee.photoDataUrl){$("profilePhoto").src=employee.photoDataUrl}
+      $("profilePhoto").removeAttribute("src");
+      if(employee.photoDataUrl){
+        $("profilePhoto").src=employee.photoDataUrl;
+      } else {
+        $("avatarInitials").hidden=false;
+      }
       $("employeeName").textContent=employee.name||"—";
       $("employeeId").textContent=employee.employeeId||"—";
       $("position").textContent=employee.position||"—";
@@ -96,47 +116,74 @@
       const scale=Math.max(w/img.width,h/img.height),sw=w/scale,sh=h/scale,sx=(img.width-sw)/2,sy=Math.max(0,(img.height-sh)*0.18);
       ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
     }
+    function drawCenteredText(ctx,text,y,font,color,maxWidth=1040){
+      ctx.font=font;ctx.fillStyle=color;ctx.textAlign="center";ctx.textBaseline="middle";
+      let value=String(text||"—");
+      while(ctx.measureText(value).width>maxWidth&&value.length>4)value=value.slice(0,-2)+"…";
+      ctx.fillText(value,600,y);
+      ctx.textAlign="left";ctx.textBaseline="alphabetic";
+    }
     async function downloadIdCard(){
       if(!currentEmployee)return;
       const button=$("downloadCard");button.disabled=true;button.textContent="Menyiapkan gambar...";
       try{
-        // Ambil foto langsung dari data profil, bukan mengandalkan status render elemen HTML.
-        let employeePhoto=null;
-        if(currentEmployee.photoDataUrl){
-          employeePhoto=await loadImage(currentEmployee.photoDataUrl);
-        } else if($("profilePhoto").complete && $("profilePhoto").naturalWidth>0){
-          employeePhoto=$("profilePhoto");
+        // Gunakan data foto yang sama dengan profil QR. Bila belum tersedia, ambil ulang dari endpoint foto.
+        let photoSource=currentEmployee.photoDataUrl||"";
+        if(!photoSource){
+          const token=new URLSearchParams(location.search).get("token")||"";
+          const response=await fetch("/api/public-profile-photo?token="+encodeURIComponent(token),{cache:"no-store"});
+          if(!response.ok)throw new Error("Foto karyawan tidak ditemukan pada server. Periksa unggahan foto di Data Karyawan.");
+          const blob=await response.blob();
+          photoSource=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);
+          });
+          currentEmployee.photoDataUrl=photoSource;
         }
-        if(!employeePhoto)throw new Error("Foto karyawan belum tersedia. Muat ulang halaman dan pastikan foto profil tampil sebelum mengunduh ID Card.");
-        const canvas=document.createElement("canvas");canvas.width=1200;canvas.height=760;
+        const employeePhoto=await loadImage(photoSource);
+        const canvas=document.createElement("canvas");canvas.width=1200;canvas.height=1800;
         const ctx=canvas.getContext("2d");
-        ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.fillStyle="#a80f19";ctx.fillRect(0,0,canvas.width,18);
-        ctx.save();ctx.globalAlpha=.045;
-        try{const watermark=await loadImage(LOGO_URL);const size=430;ctx.drawImage(watermark,canvas.width-size-70,210,size,size);}
-        catch(e){}
+        ctx.fillStyle="#f3f6fb";ctx.fillRect(0,0,1200,1800);
+        // Kartu putih dengan border lembut, meniru tampilan profil saat QR dipindai.
+        const x=35,y=35,w=1130,h=1730,radius=34;
+        ctx.fillStyle="#ffffff";ctx.strokeStyle="#e5eaf2";ctx.lineWidth=3;
+        ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.fill();ctx.stroke();
+        ctx.save();
+        ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.clip();
+        // Watermark logo perusahaan yang tipis di belakang konten.
+        try{
+          const watermark=await loadImage(LOGO_URL);
+          ctx.globalAlpha=.045;
+          ctx.drawImage(watermark,350,690,500,500);
+        }catch(e){}
+        ctx.globalAlpha=1;
+        ctx.fillStyle="#ffffff";ctx.fillRect(x,y,w,245);
+        try{
+          const logo=await loadImage(LOGO_URL);
+          const logoSize=118;ctx.drawImage(logo,600-logoSize/2,75,logoSize,logoSize);
+        }catch(e){}
+        drawCenteredText(ctx,"PT PUTRANATA ADI MANDIRI",235,"bold 38px Arial","#24344d",1050);
+        drawCenteredText(ctx,"Employee Profile",282,"28px Arial","#8793a6");
+        ctx.strokeStyle="#edf0f5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(85,330);ctx.lineTo(1115,330);ctx.stroke();
+        drawCenteredText(ctx,"EMPLOYEE INFORMATION",410,"bold 28px Arial","#8793a6",1050);
+        const photoW=360,photoH=480,photoX=(1200-photoW)/2,photoY=465;
+        ctx.fillStyle="#eaf0ff";ctx.fillRect(photoX,photoY,photoW,photoH);
+        drawCover(ctx,employeePhoto,photoX,photoY,photoW,photoH);
+        drawCenteredText(ctx,currentEmployee.name,1010,"bold 48px Arial","#24344d",1050);
+        drawCenteredText(ctx,"Employee ID: "+(currentEmployee.employeeId||"—"),1075,"30px Arial","#7b8799",1050);
+        ctx.strokeStyle="#edf0f5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(100,1140);ctx.lineTo(1100,1140);ctx.stroke();
+        drawCenteredText(ctx,"Position",1215,"26px Arial","#7b8799");
+        drawCenteredText(ctx,currentEmployee.position,1270,"bold 36px Arial","#263752",1050);
+        ctx.strokeStyle="#edf0f5";ctx.beginPath();ctx.moveTo(100,1325);ctx.lineTo(1100,1325);ctx.stroke();
+        drawCenteredText(ctx,"Division",1400,"26px Arial","#7b8799");
+        drawCenteredText(ctx,currentEmployee.division,1455,"bold 36px Arial","#263752",1050);
+        ctx.fillStyle="#fbfcfe";ctx.fillRect(x,1600,w,165);
+        drawCenteredText(ctx,"Employee Profile · PT Putranata Adi Mandiri",1685,"24px Arial","#9aa5b5",1050);
         ctx.restore();
-        try{const logo=await loadImage(LOGO_URL);ctx.drawImage(logo,70,58,100,100);}catch(e){}
-        ctx.fillStyle="#24344d";ctx.font="bold 34px Arial";ctx.fillText("PT PUTRANATA ADI MANDIRI",200,105);
-        ctx.fillStyle="#8490a2";ctx.font="24px Arial";ctx.fillText("EMPLOYEE PROFILE",202,145);
-        ctx.strokeStyle="#e7ebf1";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(70,190);ctx.lineTo(1130,190);ctx.stroke();
-        const px=80,py=245,pw=280,ph=373;
-        ctx.fillStyle="#eaf0ff";ctx.fillRect(px,py,pw,ph);
-        drawCover(ctx,employeePhoto,px,py,pw,ph);
-        const tx=420;
-        ctx.fillStyle="#24344d";ctx.font="bold 48px Arial";
-        const name=String(currentEmployee.name||"—");ctx.fillText(name.slice(0,27),tx,310);
-        if(name.length>27){ctx.font="bold 38px Arial";ctx.fillText(name.slice(27,52),tx,365);}
-        ctx.fillStyle="#8490a2";ctx.font="26px Arial";ctx.fillText("EMPLOYEE ID",tx,435);
-        ctx.fillStyle="#24344d";ctx.font="bold 34px Arial";ctx.fillText(String(currentEmployee.employeeId||"—"),tx,480);
-        ctx.fillStyle="#8490a2";ctx.font="26px Arial";ctx.fillText("POSITION",tx,545);
-        ctx.fillStyle="#24344d";ctx.font="bold 30px Arial";ctx.fillText(String(currentEmployee.position||"—").slice(0,34),tx,585);
-        ctx.fillStyle="#8490a2";ctx.font="26px Arial";ctx.fillText("DIVISION",tx,640);
-        ctx.fillStyle="#24344d";ctx.font="bold 30px Arial";ctx.fillText(String(currentEmployee.division||"—").slice(0,34),tx,680);
-        ctx.fillStyle="#a80f19";ctx.fillRect(70,720,1060,4);
         const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
         if(!blob)throw new Error("Gagal membuat file gambar.");
-        const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="ID-Card-"+String(currentEmployee.employeeId||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+        const url=URL.createObjectURL(blob);const link=document.createElement("a");
+        link.href=url;link.download="Employee-Profile-"+String(currentEmployee.employeeId||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";
+        document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
       }catch(error){alert(error.message||"Gagal mengunduh gambar. Silakan coba kembali.");}
       finally{button.disabled=false;button.textContent="Download ID Card (PNG)";}
     }
