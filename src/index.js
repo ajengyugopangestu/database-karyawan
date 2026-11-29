@@ -554,6 +554,11 @@ async function handleApi(request, env) {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
     )`).run();
+    // Satu QR aktif per karyawan; kunjungan ID Card menerbitkan tautan baru
+    // dan otomatis mencabut QR lama agar tautan tidak menumpuk.
+    await env.DB.prepare(
+      "DELETE FROM employee_qr_tokens WHERE employee_id = ?"
+    ).bind(matches[0].id).run();
     const qrToken = base64url(crypto.getRandomValues(new Uint8Array(32)));
     await env.DB.prepare(
       "INSERT INTO employee_qr_tokens (employee_id, token_hash) VALUES (?, ?)"
@@ -701,13 +706,45 @@ async function handleApi(request, env) {
       FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
     )`).run();
 
+    // QR baru menggantikan seluruh tautan lama milik karyawan ini.
+    await env.DB.prepare(
+      "DELETE FROM employee_qr_tokens WHERE employee_id = ?"
+    ).bind(employeeId).run();
+
     const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
     const publicToken = base64url(tokenBytes);
     await env.DB.prepare(
       "INSERT INTO employee_qr_tokens (employee_id, token_hash) VALUES (?, ?)"
     ).bind(employeeId, await sha256(publicToken)).run();
 
-    return json({ success: true, token: publicToken, message: "QR Code profil berhasil dibuat." }, 201);
+    return json({ success: true, token: publicToken, message: "QR Code profil berhasil dibuat. Tautan QR sebelumnya sudah tidak berlaku." }, 201);
+  }
+
+  // MENONAKTIFKAN SELURUH TAUTAN QR PROFIL KARYAWAN
+  if (qrTokenMatch && method === "DELETE") {
+    if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat menonaktifkan QR Code." }, 403);
+    const employeeId = Number(qrTokenMatch[1]);
+    const employee = await env.DB.prepare("SELECT id FROM employees WHERE id = ? LIMIT 1").bind(employeeId).first();
+    if (!employee) return json({ success: false, message: "Data karyawan tidak ditemukan." }, 404);
+
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS employee_qr_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        employee_id INTEGER NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+      )
+    `).run();
+    const result = await env.DB.prepare(
+      "DELETE FROM employee_qr_tokens WHERE employee_id = ?"
+    ).bind(employeeId).run();
+
+    return json({
+      success: true,
+      revoked: Number(result.meta?.changes || 0),
+      message: "Tautan QR profil karyawan berhasil dinonaktifkan."
+    });
   }
 
 
