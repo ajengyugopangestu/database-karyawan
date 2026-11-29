@@ -18,7 +18,7 @@
     .logo{width:42px;height:42px;object-fit:contain}.company{font-weight:800;font-family:'Plus Jakarta Sans',sans-serif;font-size:14px}.subtitle{font-size:12px;color:#8793a6;margin-top:3px}
     .content{padding:30px 34px 34px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#8793a6}
     .identity{display:flex;align-items:center;gap:18px;margin:22px 0 28px}
-    .avatar{width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#eaf0ff;color:#3569e8;display:grid;place-items:center;font:800 24px 'Plus Jakarta Sans',sans-serif}
+    .avatar{width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#eaf0ff;color:#3569e8;display:grid;place-items:center;font:800 24px 'Plus Jakarta Sans',sans-serif;overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
     h1{font:800 clamp(22px,4vw,28px) 'Plus Jakarta Sans',sans-serif;margin:0 0 6px;overflow-wrap:anywhere}.employee-id{font-size:13px;color:#7b8799}
     .details{border-top:1px solid #edf0f5}.detail{display:grid;grid-template-columns: minmax(130px, 42%) 1fr;gap:14px;padding:17px 0;border-bottom:1px solid #edf0f5;align-items:center}
     .label{font-size:13px;color:#7b8799}.value{font-size:14px;font-weight:700;color:#263752;overflow-wrap:anywhere}
@@ -40,7 +40,7 @@
       <div class="content">
         <div class="eyebrow">EMPLOYEE INFORMATION</div>
         <div class="identity">
-          <div class="avatar" id="avatar">-</div>
+          <div class="avatar" id="avatar"><span id="avatarInitials">-</span><img id="profilePhoto" alt="Foto karyawan" hidden></div>
           <div><h1 id="employeeName">—</h1><div class="employee-id">Employee ID: <strong id="employeeId">—</strong></div></div>
         </div>
         <div class="details">
@@ -68,7 +68,9 @@
     }
     function showError(message){$("loadingState").hidden=true;$("profileContent").hidden=true;$("errorMessage").textContent=message;$("errorState").hidden=false}
     function renderProfile(employee){
-      $("avatar").textContent=initials(employee.name);
+      $("avatarInitials").textContent=initials(employee.name);
+      $("profilePhoto").hidden=true;
+      if(employee.photoUrl){$("profilePhoto").src=employee.photoUrl;$("profilePhoto").hidden=false;$("profilePhoto").onerror=()=>{$("profilePhoto").hidden=true;};}
       $("employeeName").textContent=employee.name||"—";
       $("employeeId").textContent=employee.employeeId||"—";
       $("position").textContent=employee.position||"—";
