@@ -472,6 +472,21 @@ async function handleApi(request, env) {
     if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu data karyawan. Hubungi Admin/HR." }, 409);
     const employee = employeeResponse(matches[0]);
     employee.photoDataUrl = matches[0].photo_data_url || "";
+
+    // Buat token QR khusus untuk ID Card akun yang sedang login.
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_qr_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
+    const qrToken = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    await env.DB.prepare(
+      "INSERT INTO employee_qr_tokens (employee_id, token_hash) VALUES (?, ?)"
+    ).bind(matches[0].id, await sha256(qrToken)).run();
+    employee.qrToken = qrToken;
+
     return json({ success: true, employee });
   }
 
