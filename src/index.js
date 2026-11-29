@@ -701,10 +701,22 @@ async function handleApi(request, env) {
     if (photo.length > 1000000) {
       return json({ success:false, message:"Ukuran foto yang diterima server melebihi 750 KB. Silakan ambil ulang foto." },400);
     }
-    const matches = await env.DB.prepare("SELECT id, nik, name FROM employees WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 2").bind(user.full_name || "").all();
-    if (!matches.results.length) return json({ success:false, message:"Akun Anda belum terhubung dengan data karyawan. Minta Admin/HR menyamakan nama akun dengan nama karyawan." },404);
-    if (matches.results.length > 1) return json({ success:false, message:"Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk menghubungkan akun dengan tepat." },409);
-    const employee = matches.results[0];
+    // Cocokkan nama dengan normalisasi Unicode dan whitespace agar spasi ganda,
+    // non-breaking space, dan perbedaan kapitalisasi tidak memutus relasi akun.
+    const normalizeEmployeeName = value => String(value || "")
+      .normalize("NFKC")
+      .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
+      .replace(/\\s+/g, " ")
+      .trim()
+      .toLocaleLowerCase("id-ID");
+    const employeeRows = await env.DB.prepare("SELECT id, nik, name FROM employees").all();
+    const normalizedAccountName = normalizeEmployeeName(user.full_name);
+    const matches = employeeRows.results.filter(row =>
+      normalizeEmployeeName(row.name) === normalizedAccountName
+    );
+    if (!matches.length) return json({ success:false, message:"Nama akun belum cocok dengan data karyawan. Periksa kembali Nama Lengkap pada akun dan data karyawan." },404);
+    if (matches.length > 1) return json({ success:false, message:"Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk menghubungkan akun dengan tepat." },409);
+    const employee = matches[0];
     const now = jakartaDateTime();
     const existing = await env.DB.prepare("SELECT id, check_in, check_out FROM attendance WHERE employee_id=? AND attendance_date=?").bind(employee.id,now.date).first();
     if (action === "check-in") {
