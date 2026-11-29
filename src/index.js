@@ -844,7 +844,7 @@ async function handleApi(request, env) {
 
     const body = await readBody(request);
     if (!body || !body.nik || !body.name) {
-      return json({ success: false, message: "NIK dan nama wajib diisi." }, 400);
+      return json({ success: false, message: "ID Employee dan nama wajib diisi." }, 400);
     }
 
     const values = EMPLOYEE_FIELDS.map(field => body[field] ?? "");
@@ -863,7 +863,7 @@ async function handleApi(request, env) {
       }, 201);
     } catch (error) {
       if (String(error.message).includes("UNIQUE")) {
-        return json({ success: false, message: "NIK sudah digunakan." }, 409);
+        return json({ success: false, message: "ID Employee sudah digunakan." }, 409);
       }
       throw error;
     }
@@ -877,7 +877,7 @@ async function handleApi(request, env) {
 
     const body = await readBody(request);
     if (!body || !body.nik || !body.name) {
-      return json({ success: false, message: "NIK dan nama wajib diisi." }, 400);
+      return json({ success: false, message: "ID Employee dan nama wajib diisi." }, 400);
     }
 
     const assignments = EMPLOYEE_FIELDS.map(
@@ -900,7 +900,7 @@ async function handleApi(request, env) {
       return json({ success: true, message: "Data karyawan berhasil diperbarui." });
     } catch (error) {
       if (String(error.message).includes("UNIQUE")) {
-        return json({ success: false, message: "NIK sudah digunakan." }, 409);
+        return json({ success: false, message: "ID Employee sudah digunakan." }, 409);
       }
       throw error;
     }
