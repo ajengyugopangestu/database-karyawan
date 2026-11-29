@@ -66,6 +66,7 @@ async function loadCurrentUser() {
     $("userRole").textContent = String(currentUser.role || "user").toUpperCase();
     $("userAvatar").textContent = initials(name);
     document.querySelectorAll("[data-manage-only]").forEach(el => el.hidden = !canManageEmployees);
+    document.querySelectorAll("[data-user-only]").forEach(el => el.hidden = currentUser.role !== "user");
     document.querySelectorAll("[data-admin-only]").forEach(el => el.hidden = currentUser.role !== "admin");
     $("storageStatus").textContent = "Cloudflare D1";
 }
@@ -157,6 +158,7 @@ async function initializeApplication() {
         await loadEmployees();
         document.body.classList.remove("auth-pending");
         document.body.classList.add("authenticated");
+        showPage(currentUser.role === "user" ? "attendance" : "dashboard");
         startSessionMonitoring();
         if (birthdayNotificationTimer) clearInterval(birthdayNotificationTimer);
         birthdayNotificationTimer = setInterval(renderBirthdayReminders, 60000);
@@ -276,19 +278,28 @@ function showPage(page) {
     });
 
     if (page === "users" && currentUser?.role !== "admin") {
-        showPage("dashboard");
+        showPage("attendance");
+        return;
+    }
+    if (!canManageEmployees && ["dashboard", "departments", "calendar", "reports"].includes(page)) {
+        showPage("attendance");
         return;
     }
 
     $("pageTitle").textContent = ({
         dashboard: "Dashboard",
-        employees: "Data Karyawan",
-        users: "Manajemen Pengguna"
+        employees: "Daftar Karyawan",
+        users: "Manajemen Pengguna",
+        attendance: "Absensi",
+        leave: "Pengajuan Cuti",
+        profile: "Profil Saya",
+        settings: "Pengaturan"
     })[page] || "Dashboard";
 
     $("sidebar").classList.remove("open");
 
     if (page === "employees") renderEmployees();
+    if (page === "attendance") loadAttendancePage().catch(error => showToast(error.message || "Gagal memuat absensi."));
     if (page === "users") loadUsers().catch(error => showToast(error.message || "Gagal memuat akun pengguna."));
 
     window.scrollTo({
@@ -1104,6 +1115,153 @@ $("exportBtn").addEventListener("click", () => {
 
     showToast("File CSV berhasil dibuat.");
 });
+
+
+/* ======================================
+   CAMERA ATTENDANCE — USER ROLE
+====================================== */
+let attendanceCameraStream = null;
+let attendanceCapturedPhoto = "";
+let attendanceRecords = [];
+
+function jakartaToday() {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date());
+    const v = Object.fromEntries(parts.map(p => [p.type, p.value]));
+    return `${v.year}-${v.month}-${v.day}`;
+}
+function jakartaMonth() { return jakartaToday().slice(0, 7); }
+
+function stopAttendanceCamera() {
+    if (attendanceCameraStream) attendanceCameraStream.getTracks().forEach(track => track.stop());
+    attendanceCameraStream = null;
+    const video = $("attendanceVideo");
+    if (video) { video.srcObject = null; video.hidden = true; }
+}
+async function startAttendanceCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+        showToast("Browser tidak mendukung akses kamera. Gunakan browser terbaru melalui HTTPS.");
+        return;
+    }
+    try {
+        stopAttendanceCamera();
+        attendanceCameraStream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 960 } }
+        });
+        const video = $("attendanceVideo");
+        video.srcObject = attendanceCameraStream;
+        video.hidden = false;
+        $("attendanceCameraPlaceholder").hidden = true;
+        $("attendanceCapturedPreview").hidden = true;
+        $("captureAttendancePhoto").disabled = false;
+        $("startAttendanceCamera").textContent = "Ganti / Aktifkan Ulang Kamera";
+        attendanceCapturedPhoto = "";
+        updatePunchButtons();
+    } catch (error) {
+        showToast(error.name === "NotAllowedError" ? "Izin kamera ditolak. Aktifkan izin kamera pada browser." : "Kamera tidak dapat diakses: " + error.message);
+    }
+}
+function captureAttendancePhoto() {
+    const video = $("attendanceVideo");
+    if (!attendanceCameraStream || !video.videoWidth) return showToast("Aktifkan kamera terlebih dahulu.");
+    const canvas = $("attendanceCaptureCanvas");
+    const maxWidth = 640, scale = Math.min(1, maxWidth / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    attendanceCapturedPhoto = canvas.toDataURL("image/jpeg", 0.72);
+    $("attendanceCapturedPreview").src = attendanceCapturedPhoto;
+    $("attendanceCapturedPreview").hidden = false;
+    video.hidden = true;
+    $("captureAttendancePhoto").disabled = true;
+    $("retakeAttendancePhoto").hidden = false;
+    stopAttendanceCamera();
+    updatePunchButtons();
+}
+function updatePunchButtons() {
+    const today = attendanceRecords.find(item => item.attendanceDate === jakartaToday());
+    const hasIn = Boolean(today?.checkIn);
+    const hasOut = Boolean(today?.checkOut);
+    $("submitCheckIn").disabled = !attendanceCapturedPhoto || hasIn;
+    $("submitCheckOut").disabled = !attendanceCapturedPhoto || !hasIn || hasOut;
+    if (hasOut) $("attendancePunchMessage").textContent = "Absensi hari ini sudah lengkap.";
+    else if (hasIn) $("attendancePunchMessage").textContent = "Check-in tercatat pukul " + today.checkIn + ". Ambil foto baru untuk check-out.";
+    else $("attendancePunchMessage").textContent = "Silakan ambil foto untuk melakukan check-in.";
+}
+async function loadAttendancePage() {
+    if (!currentUser) return;
+    const month = jakartaMonth();
+    if ($("attendanceMonth")) $("attendanceMonth").value = month;
+    if ($("attendanceTodayLabel")) $("attendanceTodayLabel").textContent = new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric"
+    }).format(new Date());
+    const result = await apiRequest("/api/attendance?month=" + encodeURIComponent(month), { method: "GET" });
+    attendanceRecords = Array.isArray(result.attendance) ? result.attendance : [];
+    if (currentUser.role === "user") {
+        $("userAttendanceRows").innerHTML = attendanceRecords.length ? attendanceRecords.map(item => `
+            <tr><td>${formatDate(item.attendanceDate)}</td><td><span class="attendance-status status-hadir">Hadir</span></td>
+            <td>${escapeHTML(item.checkIn || "—")}</td><td>${escapeHTML(item.checkOut || "—")}</td>
+            <td>${item.hasCheckInPhoto ? "Check-in ✓" : "—"} ${item.hasCheckOutPhoto ? " / Check-out ✓" : ""}</td></tr>
+        `).join("") : '<tr><td colspan="5" class="empty-state">Belum ada absensi pada bulan ini.</td></tr>';
+        updatePunchButtons();
+        return;
+    }
+    const rows = attendanceRecords;
+    $("attendanceTotal").textContent = rows.length;
+    $("attendancePresent").textContent = rows.filter(x => x.status === "Hadir").length;
+    $("attendancePermit").textContent = rows.filter(x => x.status === "Izin").length;
+    $("attendanceSick").textContent = rows.filter(x => x.status === "Sakit").length;
+    $("attendanceAbsent").textContent = rows.filter(x => x.status === "Alpha").length;
+    $("attendancePeriodLabel").textContent = "Periode " + month;
+    $("attendanceRows").innerHTML = rows.length ? rows.map(item => `
+      <tr><td>${formatDate(item.attendanceDate)}</td><td>${escapeHTML(item.nik)}</td><td>${escapeHTML(item.name)}</td>
+      <td>${escapeHTML(item.department || "—")}</td><td><span class="attendance-status status-${String(item.status).toLowerCase()}">${escapeHTML(item.status)}</span></td>
+      <td>${escapeHTML(item.checkIn || "—")}</td><td>${escapeHTML(item.checkOut || "—")}</td><td>${escapeHTML(item.notes || "—")}</td><td>—</td></tr>
+    `).join("") : '<tr><td colspan="9">Belum ada catatan absensi pada periode ini.</td></tr>';
+}
+async function submitAttendancePunch(action) {
+    if (!attendanceCapturedPhoto) return showToast("Ambil foto melalui kamera terlebih dahulu.");
+    const button = action === "check-in" ? $("submitCheckIn") : $("submitCheckOut");
+    button.disabled = true;
+    button.textContent = "Menyimpan...";
+    try {
+        const result = await apiRequest("/api/attendance/punch", {
+            method: "POST",
+            body: JSON.stringify({ action, photo: attendanceCapturedPhoto })
+        });
+        attendanceCapturedPhoto = "";
+        $("attendanceCapturedPreview").removeAttribute("src");
+        $("attendanceCapturedPreview").hidden = true;
+        $("retakeAttendancePhoto").hidden = true;
+        $("captureAttendancePhoto").disabled = true;
+        $("attendanceCameraPlaceholder").hidden = false;
+        $("attendanceCameraPlaceholder").innerHTML = "<span>📷</span><strong>Foto berhasil dikirim</strong><small>Aktifkan kamera kembali untuk absensi berikutnya.</small>";
+        $("attendancePunchMessage").textContent = result.message + " " + formatDate(result.date) + " · " + result.time + " WIB";
+        await loadAttendancePage();
+        showToast(result.message);
+    } catch (error) {
+        showToast(error.message || "Gagal menyimpan absensi.");
+        updatePunchButtons();
+    } finally {
+        button.textContent = action === "check-in" ? "Check-in" : "Check-out";
+        button.disabled = !attendanceCapturedPhoto;
+    }
+}
+if ($("startAttendanceCamera")) $("startAttendanceCamera").addEventListener("click", startAttendanceCamera);
+if ($("captureAttendancePhoto")) $("captureAttendancePhoto").addEventListener("click", captureAttendancePhoto);
+if ($("retakeAttendancePhoto")) $("retakeAttendancePhoto").addEventListener("click", () => {
+    attendanceCapturedPhoto = "";
+    $("attendanceCapturedPreview").hidden = true;
+    $("retakeAttendancePhoto").hidden = true;
+    startAttendanceCamera();
+});
+if ($("submitCheckIn")) $("submitCheckIn").addEventListener("click", () => submitAttendancePunch("check-in"));
+if ($("submitCheckOut")) $("submitCheckOut").addEventListener("click", () => submitAttendancePunch("check-out"));
+if ($("attendanceRefresh")) $("attendanceRefresh").addEventListener("click", () => loadAttendancePage().catch(e => showToast(e.message)));
+window.addEventListener("pagehide", stopAttendanceCamera);
 
 // ======================================
 // INISIALISASI APLIKASI
