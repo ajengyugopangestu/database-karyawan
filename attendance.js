@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   let records = [];
   const isManager = () => currentUser && ['admin','hr'].includes(currentUser.role);
-  const localISODate = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+  const localISODate = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const monthValue = () => $('attendanceMonth').value || localISODate().slice(0,7);
   const originalShowPage = window.showPage;
   window.showPage = function(page){ originalShowPage(page); if(page==='attendance'){ $('pageTitle').textContent='Absensi'; prepareForm(); loadAttendance().catch(e=>showToast(e.message||'Gagal memuat absensi.')); } };
@@ -16,6 +16,8 @@
     $('attendanceRows').innerHTML='<tr><td colspan="9">Memuat data...</td></tr>';
     const result=await apiRequest('/api/attendance?month='+encodeURIComponent(monthValue()),{method:'GET'});
     records=Array.isArray(result.attendance)?result.attendance:[];
+    renderUserHistory();
+    updateCameraPunchState();
     $('attendancePeriodLabel').textContent=new Date(monthValue()+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
     prepareForm(); renderAttendance();
   }
@@ -30,7 +32,7 @@
     $('attendancePermit').textContent=list.filter(r=>r.status==='Izin').length;
     $('attendanceSick').textContent=list.filter(r=>r.status==='Sakit').length;
     $('attendanceAbsent').textContent=list.filter(r=>r.status==='Alpha').length;
-    $('attendanceRows').innerHTML=list.length?list.map(r=>{const date=new Date(r.attendanceDate+'T00:00:00').toLocaleDateString('id-ID');return '<tr><td>'+date+'</td><td>'+escapeHTML(r.nik)+'</td><td>'+escapeHTML(r.name)+'</td><td>'+escapeHTML(r.department||'—')+'</td><td><span class="attendance-status status-'+r.status.toLowerCase()+'">'+r.status+'</span></td><td>'+escapeHTML(r.checkIn||'—')+'</td><td>'+escapeHTML(r.checkOut||'—')+'</td><td>'+escapeHTML(r.notes||'—')+'</td><td class="attendance-manage-col">'+(isManager()?'<button class="btn btn-light btn-small" data-attendance-edit="'+r.employeeId+'" data-date="'+r.attendanceDate+'">Edit</button>':'—')+'</td></tr>';}).join(''):'<tr><td colspan="9">Belum ada catatan absensi untuk periode/filter ini.</td></tr>';
+    $('attendanceRows').innerHTML=list.length?list.map(r=>{const date=new Date(r.attendanceDate+'T00:00:00').toLocaleDateString('id-ID');return '<tr><td>'+date+'</td><td>'+escapeHTML(r.nik)+'</td><td>'+escapeHTML(r.name)+'</td><td>'+escapeHTML(r.department||'—')+'</td><td><span class="attendance-status status-'+r.status.toLowerCase()+'">'+r.status+'</span></td><td>'+escapeHTML(r.checkIn||'—')+'</td><td>'+escapeHTML(r.checkOut||'—')+'</td><td>'+escapeHTML(r.notes||'—')+'<div class="attendance-photo-links">'+(r.hasCheckInPhoto?'<a href="/api/attendance/'+r.id+'/photo/check-in" target="_blank" rel="noopener">Foto masuk</a>':'')+(r.hasCheckOutPhoto?' <a href="/api/attendance/'+r.id+'/photo/check-out" target="_blank" rel="noopener">Foto pulang</a>':'')+'</div></td><td class="attendance-manage-col">'+(isManager()?'<button class="btn btn-light btn-small" data-attendance-edit="'+r.employeeId+'" data-date="'+r.attendanceDate+'">Edit</button>':'—')+'</td></tr>';}).join(''):'<tr><td colspan="9">Belum ada catatan absensi untuk periode/filter ini.</td></tr>';
     $('attendanceEntry').hidden=!isManager();$('attendanceAdminActions').hidden=false;
     document.querySelectorAll('.attendance-manage-col').forEach(el=>el.hidden=!isManager());
   }
@@ -62,5 +64,63 @@
   });
   const originalInit=window.initializeApplication;
   if(typeof originalInit==='function'){const wrapped=window.initializeApplication;}
+
+  let cameraStream=null,capturedPhoto="";
+  function stopCamera(){
+    if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());
+    cameraStream=null;
+    const video=$('attendanceVideo');if(video){video.srcObject=null;video.hidden=true;}
+  }
+  async function startCamera(){
+    if(!navigator.mediaDevices?.getUserMedia){showToast('Browser tidak mendukung kamera. Gunakan browser terbaru melalui HTTPS.');return;}
+    try{
+      stopCamera();
+      cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:960}}});
+      const video=$('attendanceVideo');video.srcObject=cameraStream;video.hidden=false;
+      $('attendanceCameraPlaceholder').hidden=true;$('attendanceCapturedPreview').hidden=true;
+      $('captureAttendancePhoto').disabled=false;$('startAttendanceCamera').textContent='Aktifkan Ulang Kamera';
+      capturedPhoto='';updateCameraPunchState();
+    }catch(error){showToast(error.name==='NotAllowedError'?'Izin kamera ditolak. Aktifkan izin kamera pada browser.':'Kamera tidak dapat diakses: '+error.message);}
+  }
+  function capturePhoto(){
+    const video=$('attendanceVideo');if(!cameraStream||!video.videoWidth){showToast('Aktifkan kamera terlebih dahulu.');return;}
+    const canvas=$('attendanceCaptureCanvas'),scale=Math.min(1,640/video.videoWidth);
+    canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    capturedPhoto=canvas.toDataURL('image/jpeg',0.72);
+    $('attendanceCapturedPreview').src=capturedPhoto;$('attendanceCapturedPreview').hidden=false;
+    $('captureAttendancePhoto').disabled=true;$('retakeAttendancePhoto').hidden=false;stopCamera();updateCameraPunchState();
+  }
+  function updateCameraPunchState(){
+    if(!$('submitCheckIn'))return;
+    const today=records.find(r=>r.attendanceDate===localISODate()),checkedIn=Boolean(today?.checkIn),checkedOut=Boolean(today?.checkOut);
+    $('submitCheckIn').disabled=!capturedPhoto||checkedIn;
+    $('submitCheckOut').disabled=!capturedPhoto||!checkedIn||checkedOut;
+    $('attendancePunchMessage').textContent=checkedOut?'Absensi hari ini sudah lengkap.':checkedIn?'Check-in tercatat pukul '+today.checkIn+'. Ambil foto baru untuk check-out.':'Ambil foto melalui kamera untuk melakukan check-in.';
+  }
+  function renderUserHistory(){
+    const target=$('userAttendanceRows');if(!target)return;
+    target.innerHTML=records.length?records.map(r=>'<tr><td>'+new Date(r.attendanceDate+'T00:00:00').toLocaleDateString('id-ID')+'</td><td><span class="attendance-status status-hadir">Hadir</span></td><td>'+escapeHTML(r.checkIn||'—')+'</td><td>'+escapeHTML(r.checkOut||'—')+'</td><td>'+(r.hasCheckInPhoto?'<a href="/api/attendance/'+r.id+'/photo/check-in" target="_blank" rel="noopener">Foto masuk</a>':'—')+(r.hasCheckOutPhoto?' · <a href="/api/attendance/'+r.id+'/photo/check-out" target="_blank" rel="noopener">Foto pulang</a>':'')+'</td></tr>').join(''):'<tr><td colspan="5">Belum ada absensi pada bulan ini.</td></tr>';
+  }
+  async function punch(action){
+    if(!capturedPhoto){showToast('Ambil foto dari kamera terlebih dahulu.');return;}
+    const button=$(action==='check-in'?'submitCheckIn':'submitCheckOut');button.disabled=true;button.textContent='Menyimpan...';
+    try{
+      const result=await apiRequest('/api/attendance/punch',{method:'POST',body:JSON.stringify({action,photo:capturedPhoto})});
+      capturedPhoto='';$('attendanceCapturedPreview').removeAttribute('src');$('attendanceCapturedPreview').hidden=true;
+      $('retakeAttendancePhoto').hidden=true;$('captureAttendancePhoto').disabled=true;$('attendanceCameraPlaceholder').hidden=false;
+      $('attendanceCameraPlaceholder').innerHTML='<span>✓</span><strong>Foto berhasil disimpan</strong><small>Aktifkan kamera kembali untuk absensi berikutnya.</small>';
+      $('attendancePunchMessage').textContent=result.message+' · '+new Date(result.date+'T'+result.time+':00+07:00').toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
+      await loadAttendance();showToast(result.message);
+    }catch(error){showToast(error.message||'Gagal menyimpan absensi.');}
+    finally{button.textContent=action==='check-in'?'Check-in':'Check-out';updateCameraPunchState();}
+  }
+  if($('startAttendanceCamera'))$('startAttendanceCamera').addEventListener('click',startCamera);
+  if($('captureAttendancePhoto'))$('captureAttendancePhoto').addEventListener('click',capturePhoto);
+  if($('retakeAttendancePhoto'))$('retakeAttendancePhoto').addEventListener('click',()=>{capturedPhoto='';$('attendanceCapturedPreview').hidden=true;$('retakeAttendancePhoto').hidden=true;startCamera();});
+  if($('submitCheckIn'))$('submitCheckIn').addEventListener('click',()=>punch('check-in'));
+  if($('submitCheckOut'))$('submitCheckOut').addEventListener('click',()=>punch('check-out'));
+  window.addEventListener('pagehide',stopCamera);
+
   const observer=setInterval(()=>{if(currentUser&&employees.length){prepareForm();clearInterval(observer);}},500);
 })();
