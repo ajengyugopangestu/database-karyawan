@@ -689,7 +689,7 @@ async function handleApi(request, env) {
     const action = String(body?.action || "");
     const photo = String(body?.photo || "");
     if (!["check-in", "check-out"].includes(action)) return json({ success:false, message:"Jenis absensi tidak valid." },400);
-    if (!/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo) || photo.length > 850000) {
+    if (!/^data:image[.]jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo) || photo.length > 850000) {
       return json({ success:false, message:"Foto wajib berupa JPEG dan ukuran maksimal sekitar 600 KB." },400);
     }
     const matches = await env.DB.prepare("SELECT id, nik, name FROM employees WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 2").bind(user.full_name || "").all();
