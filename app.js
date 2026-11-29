@@ -954,13 +954,16 @@ $("employeeForm").addEventListener("submit", async e => {
             method: id ? "PUT" : "POST", body: JSON.stringify(data)
         });
         const selectedPhoto = $("photoInput").files?.[0];
+        let photoWarning = "";
         if (selectedPhoto) {
             const employeeId = id || result.id;
-            await apiRequest(`/api/employees/${encodeURIComponent(employeeId)}/photo`, { method: "POST", body: JSON.stringify({ dataUrl: await compressEmployeePhoto(selectedPhoto) }) });
+            try {
+                await apiRequest(`/api/employees/${encodeURIComponent(employeeId)}/photo`, { method: "POST", body: JSON.stringify({ dataUrl: await compressEmployeePhoto(selectedPhoto) }) });
+            } catch (photoError) { photoWarning = " Data karyawan tersimpan, tetapi foto gagal disimpan: " + photoError.message; }
         }
         closeModal();
         await loadEmployees();
-        showToast(result.message || "Data karyawan berhasil disimpan.");
+        showToast((result.message || "Data karyawan berhasil disimpan.") + photoWarning);
     } catch (error) {
         $("formError").textContent = error.message || "Gagal menyimpan data.";
     }
