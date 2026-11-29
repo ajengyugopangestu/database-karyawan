@@ -343,7 +343,7 @@ function renderUsers(users) {
             <td>${escapeHTML(account.username)}</td>
             <td><span class="role-chip role-${escapeHTML(account.role)}">${escapeHTML(account.role.toUpperCase())}</span></td>
             <td><span class="account-status ${account.isActive ? "is-active" : "is-inactive"}">${account.isActive ? "Aktif" : "Nonaktif"}</span></td>
-            <td><button class="action-btn" data-edit-user="${escapeHTML(account.id)}">Kelola</button></td>
+            <td><div class="actions"><button class="action-btn" data-edit-user="${escapeHTML(account.id)}">Kelola</button><button class="action-btn delete" data-delete-user="${escapeHTML(account.id)}">Hapus</button></div></td>
         </tr>
     `).join("");
 }
@@ -388,10 +388,35 @@ $("userModal").addEventListener("click", event => {
     if (event.target === $("userModal")) closeUserModal();
 });
 
-$("userTable").addEventListener("click", event => {
-    const button = event.target.closest("[data-edit-user]");
-    if (!button || currentUser?.role !== "admin") return;
-    const account = managedUsers.find(item => item.id === button.dataset.editUser);
+$("userTable").addEventListener("click", async event => {
+    if (currentUser?.role !== "admin") return;
+    const deleteButton = event.target.closest("[data-delete-user]");
+    if (deleteButton) {
+        const account = managedUsers.find(item => item.id === deleteButton.dataset.deleteUser);
+        if (!account) return;
+        if (String(account.id) === String(currentUser.id)) {
+            return showToast("Anda tidak dapat menghapus akun yang sedang digunakan.");
+        }
+        const confirmed = window.confirm(
+            `Hapus akun "${account.fullName}" (username: ${account.username})?\\n\\nAkun tidak dapat digunakan lagi untuk login. Data karyawan dan riwayat absensi tidak ikut dihapus.`
+        );
+        if (!confirmed) return;
+        deleteButton.disabled = true;
+        deleteButton.textContent = "Menghapus...";
+        try {
+            const result = await apiRequest(`/api/users/${encodeURIComponent(account.id)}`, { method: "DELETE" });
+            await loadUsers();
+            showToast(result.message || "Akun berhasil dihapus.");
+        } catch (error) {
+            showToast(error.message || "Gagal menghapus akun.");
+            deleteButton.disabled = false;
+            deleteButton.textContent = "Hapus";
+        }
+        return;
+    }
+    const editButton = event.target.closest("[data-edit-user]");
+    if (!editButton) return;
+    const account = managedUsers.find(item => item.id === editButton.dataset.editUser);
     if (account) openUserModal(account);
 });
 
