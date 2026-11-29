@@ -506,6 +506,14 @@ async function handleApi(request, env) {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
     )`).run();
+    // Pastikan tabel foto tersedia sebelum LEFT JOIN, termasuk pada database
+    // yang belum pernah menyimpan foto karyawan.
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (
+      employee_id INTEGER PRIMARY KEY,
+      data_url TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
 
     const profile = await env.DB.prepare(`
       SELECT e.*, p.data_url AS photo_data_url
