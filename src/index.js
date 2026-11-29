@@ -705,8 +705,8 @@ async function handleApi(request, env) {
     // non-breaking space, dan perbedaan kapitalisasi tidak memutus relasi akun.
     const normalizeEmployeeName = value => String(value || "")
       .normalize("NFKC")
-      .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, " ")
+      .replace(/\s+/g, " ")
       .trim()
       .toLocaleLowerCase("id-ID");
     const employeeRows = await env.DB.prepare("SELECT id, nik, name FROM employees").all();
