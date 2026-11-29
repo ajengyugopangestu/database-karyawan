@@ -546,3 +546,24 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .leave-actions{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:850px){.leave-form{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.leave-form{grid-template-columns:1fr}.leave-form .leave-reason,.leave-form-foot{grid-column:auto}.leave-form-foot{align-items:stretch;flex-direction:column}.leave-form-foot .btn{width:100%}.leave-year-filter{align-items:stretch;flex-direction:column}}
+
+
+/* PeopleDesk camera attendance */
+.user-attendance-panel{margin-bottom:22px}
+.attendance-date-pill{display:inline-flex;align-items:center;background:#edf3ff;color:#315fc8;border-radius:30px;padding:9px 13px;font-size:12px;font-weight:700}
+.camera-card{padding:20px;margin-bottom:18px}
+.camera-stage{position:relative;width:min(100%,560px);min-height:260px;margin:0 auto 18px;background:#101827;border-radius:14px;overflow:hidden;display:grid;place-items:center;aspect-ratio:4/3}
+.camera-stage video,.camera-stage img{width:100%;height:100%;max-height:520px;object-fit:cover;position:absolute;inset:0}
+.camera-stage img{object-fit:contain;background:#101827}
+.camera-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:24px}
+.camera-placeholder span{font-size:42px}
+.camera-placeholder strong{font-size:15px}
+.camera-placeholder small{font-size:12px;color:#b9c3d2;max-width:300px;line-height:1.5}
+.camera-controls{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap}
+.camera-controls button:disabled{opacity:.45;cursor:not-allowed}
+.camera-hint{font-size:11px;line-height:1.6;color:#8290a5;text-align:center;margin:14px auto 0;max-width:650px}
+.attendance-punch-message{text-align:center;color:#52617a;font-size:12px;margin-top:12px;min-height:18px}
+.user-attendance-history{margin-bottom:18px}
+.user-attendance-history .attendance-table{min-width:600px}
+#adminAttendancePanel[hidden],#userAttendancePanel[hidden]{display:none!important}
+@media(max-width:600px){.camera-card{padding:13px}.camera-stage{min-height:220px}.camera-controls{display:grid;grid-template-columns:1fr 1fr}.camera-controls .btn{width:100%}.attendance-date-pill{margin-top:8px}}
