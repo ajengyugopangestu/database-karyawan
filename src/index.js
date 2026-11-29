@@ -759,10 +759,20 @@ async function handleApi(request, env) {
     if (!/^\d{4}-\d{2}$/.test(month)) return json({ success: false, message: "Format bulan tidak valid." }, 400);
     let employeeId = null;
     if (!canManage(user)) {
-      const matches = await env.DB.prepare("SELECT id FROM employees WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 2").bind(user.full_name || "").all();
-      if (!matches.results.length) return json({ success: false, message: "Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR." }, 404);
-      if (matches.results.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk pemeriksaan data." }, 409);
-      employeeId = matches.results[0].id;
+      const normalizeEmployeeName = value => String(value || "")
+        .normalize("NFKC")
+        .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLocaleLowerCase("id-ID");
+      const employeeRows = await env.DB.prepare("SELECT id, name FROM employees").all();
+      const normalizedAccountName = normalizeEmployeeName(user.full_name);
+      const matches = employeeRows.results.filter(row =>
+        normalizeEmployeeName(row.name) === normalizedAccountName
+      );
+      if (!matches.length) return json({ success: false, message: "Nama akun belum cocok dengan data karyawan. Periksa kembali Nama Lengkap pada akun dan data karyawan." }, 404);
+      if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk pemeriksaan data." }, 409);
+      employeeId = matches[0].id;
     }
     const query = canManage(user) ? `SELECT a.id, a.employee_id AS employeeId, a.attendance_date AS attendanceDate, a.status, a.check_in AS checkIn, a.check_out AS checkOut, a.notes, (a.check_in_photo IS NOT NULL) AS hasCheckInPhoto, (a.check_out_photo IS NOT NULL) AS hasCheckOutPhoto, e.nik, e.name, e.department FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE substr(a.attendance_date,1,7)=? ORDER BY a.attendance_date DESC,e.name ASC` : `SELECT a.id, a.employee_id AS employeeId, a.attendance_date AS attendanceDate, a.status, a.check_in AS checkIn, a.check_out AS checkOut, a.notes, (a.check_in_photo IS NOT NULL) AS hasCheckInPhoto, (a.check_out_photo IS NOT NULL) AS hasCheckOutPhoto, e.nik, e.name, e.department FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE substr(a.attendance_date,1,7)=? AND a.employee_id=? ORDER BY a.attendance_date DESC`;
     const result = canManage(user) ? await env.DB.prepare(query).bind(month).all() : await env.DB.prepare(query).bind(month, employeeId).all();
