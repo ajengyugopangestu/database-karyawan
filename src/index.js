@@ -310,7 +310,7 @@ async function handleApi(request, env) {
 
     const newPassword = body.password;
 
-    if (newPassword.length < 12) {
+    if (newPassword.length < 6) {
       return json({
         success: false,
         message: "Password minimal 6 karakter."
@@ -368,7 +368,7 @@ async function handleApi(request, env) {
     const password = String(body.password || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 12) {
+        fullName.length < 2 || password.length < 6) {
       return json({
         success: false,
         message: "Username minimal 3 karakter dan password minimal 6 karakter."
@@ -897,7 +897,7 @@ async function handleApi(request, env) {
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
         fullName.length < 2 || password.length < 6 ||
         !["admin", "hr", "user"].includes(role)) {
-      return json({ success: false, message: "Username harus 3–40 karakter, nama minimal 2 karakter, password minimal 12 karakter, dan role harus valid." }, 400);
+      return json({ success: false, message: "Username harus 3–40 karakter, nama minimal 2 karakter, password minimal 6 karakter, dan role harus valid." }, 400);
     }
 
     try {
