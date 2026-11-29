@@ -167,7 +167,9 @@ async function initializeApplication() {
         currentUser = null;
         document.body.classList.remove("authenticated");
         document.body.classList.add("auth-pending");
-        if (error.status !== 401) $("loginError").textContent = error.message || "Tidak dapat terhubung ke server.";
+        $("loginError").textContent = error.status === 401
+            ? `Sesi tidak dapat diverifikasi oleh server: ${error.message || "Silakan login kembali."}`
+            : (error.message || "Tidak dapat terhubung ke server.");
     }
 }
 
@@ -183,7 +185,9 @@ $("loginForm").addEventListener("submit", async event => {
         });
         $("loginForm").reset();
         await initializeApplication();
-        if (!currentUser) throw new Error("Login gagal. Periksa username dan password.");
+        if (!currentUser) {
+            throw new Error($("loginError").textContent || "Login gagal saat memuat sesi pengguna.");
+        }
     } catch (error) {
         $("loginError").textContent = error.message || "Login gagal.";
     } finally {
