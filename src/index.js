@@ -451,6 +451,23 @@ async function handleApi(request, env) {
     });
   }
 
+  // ID CARD PRIBADI: hanya mengembalikan data karyawan yang terhubung dengan akun aktif
+  if (path === "/api/my-id-card" && method === "GET") {
+    const user = await currentUser(request, env);
+    if (!user) return json({ success: false, message: "Silakan login." }, 401);
+    const normalizeName = value => String(value || "")
+      .normalize("NFKC")
+      .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
+      .replace(/\\s+/g, " ")
+      .trim()
+      .toLocaleLowerCase("id-ID");
+    const rows = await env.DB.prepare("SELECT * FROM employees").all();
+    const matches = rows.results.filter(row => normalizeName(row.name) === normalizeName(user.full_name));
+    if (!matches.length) return json({ success: false, message: "Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR." }, 404);
+    if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu data karyawan. Hubungi Admin/HR." }, 409);
+    return json({ success: true, employee: employeeResponse(matches[0]) });
+  }
+
   // LOGO PERUSAHAAN SAME-ORIGIN UNTUK MENCEGAH CANVAS TERCEMAR CORS
   if (path === "/api/public-company-logo" && method === "GET") {
     const logoResponse = await fetch("https://putranataadimandiri.com/images/logo-putranata-small.png", {
