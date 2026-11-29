@@ -584,8 +584,8 @@ async function handleApi(request, env) {
         ).all();
         const normalizeName = value => String(value || "")
           .normalize("NFKC")
-          .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
-          .replace(/\\s+/g, " ")
+          .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, " ")
+          .replace(/\s+/g, " ")
           .trim()
           .toLocaleLowerCase("id-ID");
         const matches = ownRows.results.filter(row =>
