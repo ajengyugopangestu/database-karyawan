@@ -770,114 +770,84 @@ $("editFromDetail").addEventListener("click", () => {
 // GENERATE QR CODE KARYAWAN
 // ======================================
 
-function generateEmployeeQRCode() {
-    const employee = employees.find(
-        emp => emp.id === detailEmployeeId
-    );
+async function generateEmployeeQRCode() {
+    const employee = employees.find(emp => emp.id === detailEmployeeId);
 
     if (!employee) {
         showToast("Data karyawan tidak ditemukan!");
         return;
     }
-
     if (!employee.nik) {
         showToast("NIK karyawan belum diisi!");
         return;
     }
-
     if (typeof QRCode === "undefined") {
         showToast("Library QR Code belum termuat!");
         return;
     }
 
-    // QR berisi biodata dalam bentuk teks, bukan URL.
-    // Pemindai QR biasa dapat menampilkan teks ini tanpa membuka website
-    // dan tanpa membutuhkan koneksi internet.
-    const qrLines = [
-        "BIODATA KARYAWAN",
-        "PT PUTRANATA ADI MANDIRI",
-        "",
-        "Nama Lengkap: " + (employee.name || "-"),
-        "NIK: " + (employee.nik || "-"),
-        "Jenis Kelamin: " + (employee.gender || "-"),
-        "Tempat, Tanggal Lahir: " + [
-            employee.birthPlace,
-            formatDate(employee.birthDate)
-        ].filter(Boolean).join(", "),
-        "Email: " + (employee.email || "-"),
-        "Nomor Telepon: " + (employee.phone || "-"),
-        "Lokasi/Kantor: " + (employee.office || "-"),
-        "Pendidikan: " + (employee.education || "-"),
-        "Departemen: " + (employee.department || "-"),
-        "Jabatan: " + (employee.position || "-"),
-        "Tanggal Masuk: " + formatDate(employee.joinDate),
-        "Status Karyawan: " + (employee.status || "-"),
-        "",
-        "Informasi ini merupakan salinan data saat QR dibuat."
-    ];
+    const generateButton = $("generateQRCode");
+    generateButton.disabled = true;
+    generateButton.textContent = "Membuat QR Code...";
 
-    const qrData = qrLines.join("\n");
-    const qrContainer = $("employeeQRCode");
+    try {
+        // Token acak dibuat oleh server dan disimpan dalam bentuk hash di D1.
+        const result = await apiRequest(
+            `/api/employees/${encodeURIComponent(employee.id)}/qr-token`,
+            { method: "POST", body: "{}" }
+        );
 
-    qrContainer.innerHTML = "";
+        const profileUrl = new URL(
+            `/profile.html?token=${encodeURIComponent(result.token)}`,
+            window.location.origin
+        ).toString();
 
-    new QRCode(qrContainer, {
-        text: qrData,
-        width: 240,
-        height: 240,
-        correctLevel: QRCode.CorrectLevel.M
-    });
+        const qrContainer = $("employeeQRCode");
+        qrContainer.innerHTML = "";
 
-    $("qrcodeNumber").textContent = employee.nik;
-    $("qrcodeName").textContent = employee.name;
+        new QRCode(qrContainer, {
+            text: profileUrl,
+            width: 240,
+            height: 240,
+            correctLevel: QRCode.CorrectLevel.M
+        });
 
-    $("qrcodePanel").hidden = false;
-
-    $("qrcodePanel").scrollIntoView({
-        behavior: "smooth",
-        block: "nearest"
-    });
+        $("qrcodeNumber").textContent = employee.nik;
+        $("qrcodeName").textContent = employee.name;
+        $("qrcodePanel").hidden = false;
+        $("qrcodePanel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        showToast("QR Code profil karyawan berhasil dibuat.");
+    } catch (error) {
+        showToast(error.message || "Gagal membuat QR Code.");
+    } finally {
+        generateButton.disabled = false;
+        generateButton.textContent = "▦ Generate QR Code";
+    }
 }
 
-// Tombol Generate QR Code
-$("generateQRCode").addEventListener("click", () => {
-    generateEmployeeQRCode();
-});
+$("generateQRCode").addEventListener("click", generateEmployeeQRCode);
 
-// Tombol Sembunyikan QR Code
 $("hideQRCode").addEventListener("click", () => {
     $("qrcodePanel").hidden = true;
 });
 
-// Tombol Download QR Code
 $("downloadQRCode").addEventListener("click", () => {
     const qrContainer = $("employeeQRCode");
-
     const canvas = qrContainer.querySelector("canvas");
     const image = qrContainer.querySelector("img");
+    const imageURL = canvas ? canvas.toDataURL("image/png") : image?.src;
 
-    let imageURL = "";
-
-    if (canvas) {
-        imageURL = canvas.toDataURL("image/png");
-    } else if (image && image.src) {
-        imageURL = image.src;
-    } else {
+    if (!imageURL) {
         showToast("Generate QR Code terlebih dahulu!");
         return;
     }
 
-    const employeeNumber = $("qrcodeNumber").textContent;
-
     const link = document.createElement("a");
-
     link.href = imageURL;
-    link.download = "QR_Karyawan_" + employeeNumber + ".png";
-
+    link.download = "QR_Karyawan_" + $("qrcodeNumber").textContent + ".png";
     document.body.appendChild(link);
     link.click();
     link.remove();
-
     showToast("QR Code berhasil diunduh!");
 });
 
