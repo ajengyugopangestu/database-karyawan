@@ -221,6 +221,53 @@ async function createSession(env, userId) {
   return token;
 }
 
+async function ensureLoginAttemptsTable(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      attempt_key TEXT PRIMARY KEY,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      window_started_at INTEGER NOT NULL,
+      blocked_until INTEGER
+    )
+  `).run();
+}
+
+async function getLoginAttemptKey(request, username) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return sha256(`${ip}|\u0000|${String(username || "").trim().toLowerCase()}`);
+}
+
+async function getLoginBlock(env, attemptKey, now) {
+  const row = await env.DB.prepare(
+    "SELECT blocked_until FROM login_attempts WHERE attempt_key = ?"
+  ).bind(attemptKey).first();
+  return row && Number(row.blocked_until || 0) > now
+    ? Number(row.blocked_until) : 0;
+}
+
+async function recordFailedLogin(env, attemptKey, now) {
+  const windowMs = 15 * 60 * 1000;
+  const row = await env.DB.prepare(
+    "SELECT attempts, window_started_at FROM login_attempts WHERE attempt_key = ?"
+  ).bind(attemptKey).first();
+
+  const inWindow = row && now - Number(row.window_started_at) < windowMs;
+  const attempts = inWindow ? Number(row.attempts) + 1 : 1;
+  const windowStartedAt = inWindow ? Number(row.window_started_at) : now;
+  const blockedUntil = attempts >= 5 ? now + windowMs : null;
+
+  await env.DB.prepare(`
+    INSERT INTO login_attempts (attempt_key, attempts, window_started_at, blocked_until)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(attempt_key) DO UPDATE SET
+      attempts = excluded.attempts,
+      window_started_at = excluded.window_started_at,
+      blocked_until = excluded.blocked_until
+  `).bind(attemptKey, attempts, windowStartedAt, blockedUntil).run();
+
+  return blockedUntil || 0;
+}
+
 async function ensureAttendanceTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS attendance (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -385,13 +432,28 @@ async function handleApi(request, env) {
     return json({ success: true, message: "Admin pertama berhasil dibuat." }, 201);
   }
 
-  // LOGIN
+  // LOGIN dengan pembatasan percobaan password
   if (path === "/api/login" && method === "POST") {
     const body = await readBody(request);
     if (!body) return json({ success: false, message: "Data login tidak valid." }, 400);
 
     const username = String(body.username || "").trim();
     const password = String(body.password || "");
+    if (!username || username.length > 40 || password.length > 256) {
+      return json({ success: false, message: "Username atau password tidak valid." }, 400);
+    }
+
+    await ensureLoginAttemptsTable(env);
+    const now = Date.now();
+    const attemptKey = await getLoginAttemptKey(request, username);
+    const blockedUntil = await getLoginBlock(env, attemptKey, now);
+    if (blockedUntil) {
+      const retryAfter = Math.max(1, Math.ceil((blockedUntil - now) / 1000));
+      return json({
+        success: false,
+        message: "Terlalu banyak percobaan login. Silakan coba kembali dalam 15 menit."
+      }, 429, { "Retry-After": String(retryAfter) });
+    }
 
     const user = await env.DB.prepare(`
       SELECT id, username, full_name, password_hash, role, is_active
@@ -401,8 +463,19 @@ async function handleApi(request, env) {
     `).bind(username).first();
 
     if (!user || !user.is_active || !(await verifyPassword(password, user.password_hash))) {
+      const newBlockedUntil = await recordFailedLogin(env, attemptKey, now);
+      if (newBlockedUntil) {
+        return json({
+          success: false,
+          message: "Terlalu banyak percobaan login. Akun sementara dibatasi selama 15 menit."
+        }, 429, { "Retry-After": "900" });
+      }
       return json({ success: false, message: "Username atau password salah." }, 401);
     }
+
+    await env.DB.prepare(
+      "DELETE FROM login_attempts WHERE attempt_key = ?"
+    ).bind(attemptKey).run();
 
     const token = await createSession(env, user.id);
 
