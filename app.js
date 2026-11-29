@@ -894,7 +894,7 @@ function openDetail(employee) {
 
     const rows = [
         ["Nama", employee.name],
-        ["NIK", employee.nik],
+        ["ID Employee", employee.nik],
         ["Jenis Kelamin", employee.gender],
         [
             "Tempat, Tgl. Lahir",
@@ -983,7 +983,7 @@ async function generateEmployeeQRCode() {
         return;
     }
     if (!employee.nik) {
-        showToast("NIK karyawan belum diisi!");
+        showToast("ID Employee belum diisi!");
         return;
     }
     if (typeof QRCode === "undefined") {
@@ -1167,7 +1167,7 @@ $("employeeForm").addEventListener("submit", async e => {
 
     if (duplicate) {
         $("formError").textContent =
-            "NIK sudah digunakan. Masukkan NIK yang berbeda.";
+            "ID Employee sudah digunakan. Masukkan ID Employee yang berbeda.";
         return;
     }
 
@@ -1276,7 +1276,7 @@ $("exportBtn").addEventListener("click", () => {
     }
 
     const headers = [
-        "NIK",
+        "ID Employee",
         "Nama Lengkap",
         "Jenis Kelamin",
         "Tempat Lahir",
