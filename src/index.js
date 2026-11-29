@@ -713,7 +713,7 @@ async function handleApi(request, env) {
     return json({ success:true, message:"Check-out berhasil dicatat.", date:now.date, time:now.time, action, employee:{nik:employee.nik,name:employee.name} });
   }
 
-  const attendancePhotoMatch = path.match(/^\\/api\\/attendance\\/(\\d+)\\/photo\\/(check-in|check-out)$/);
+  const attendancePhotoMatch = path.match(new RegExp("^/api/attendance/([0-9]+)/photo/(check-in|check-out)$"));
   if (attendancePhotoMatch && method === "GET") {
     await ensureAttendanceTable(env);
     const record = await env.DB.prepare("SELECT employee_id, check_in_photo, check_out_photo FROM attendance WHERE id=?")
