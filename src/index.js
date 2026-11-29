@@ -418,6 +418,23 @@ async function handleApi(request, env) {
     });
   }
 
+  // LOGO PERUSAHAAN SAME-ORIGIN UNTUK MENCEGAH CANVAS TERCEMAR CORS
+  if (path === "/api/public-company-logo" && method === "GET") {
+    const logoResponse = await fetch("https://putranataadimandiri.com/images/logo-putranata-small.png", {
+      headers: { "Accept": "image/avif,image/webp,image/png,image/*" }
+    });
+    if (!logoResponse.ok) return new Response("Logo tidak tersedia", { status: 502 });
+    const contentType = logoResponse.headers.get("Content-Type") || "image/png";
+    if (!contentType.startsWith("image/")) return new Response("Format logo tidak valid", { status: 502 });
+    return new Response(logoResponse.body, {
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
+  }
+
   // PROFIL KARYAWAN PUBLIK MELALUI TOKEN QR (TANPA LOGIN)
   if (path === "/api/public-profile" && method === "GET") {
     const token = String(url.searchParams.get("token") || "");
