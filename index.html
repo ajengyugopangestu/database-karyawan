@@ -136,6 +136,7 @@
       <form id="employeeForm">
         <input type="hidden" id="editId">
         <div class="form-grid">
+          <label class="full">Foto Karyawan <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp"><small class="field-hint">Opsional. JPG, PNG, atau WebP. Foto otomatis dikompres.</small><img id="photoPreview" alt="Pratinjau foto karyawan" hidden style="width:112px;height:112px;object-fit:cover;border-radius:16px;margin-top:10px"></label>
           <label class="full">NIK / Employee ID <b>*</b><input id="nik" required maxlength="30" placeholder="Contoh: EMP-001"></label>
           <label>Nama Lengkap <b>*</b><input id="name" required maxlength="100" placeholder="Nama sesuai identitas"></label>
           <label>Jenis Kelamin<select id="gender"><option value="">Pilih jenis kelamin</option><option>Laki-laki</option><option>Perempuan</option></select></label>
@@ -163,7 +164,7 @@
       <div class="biodata-card">
         <h2 id="detailTitle">BIODATA KARYAWAN</h2>
         <h3>Informasi</h3>
-        <div class="biodata-info"><div class="biodata-avatar" id="detailAvatar">HR</div><dl id="detailFields"></dl></div>
+        <div class="biodata-info"><div class="biodata-avatar" id="detailAvatar"><span id="detailInitials">HR</span><img id="detailPhoto" alt="Foto karyawan" hidden style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div><dl id="detailFields"></dl></div>
         <h3 class="company-name">PT PUTRANATA ADI MANDIRI</h3>
         <ul class="company-details"><li><strong>Divisi</strong><span>:</span><em id="detailDepartment">—</em></li><li><strong>Role</strong><span>:</span><em id="detailPosition">—</em></li></ul>
         <div class="detail-extra" id="detailExtra"></div>
