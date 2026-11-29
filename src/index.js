@@ -434,9 +434,10 @@ async function handleApi(request, env) {
     )`).run();
 
     const profile = await env.DB.prepare(`
-      SELECT e.*
+      SELECT e.*, p.data_url AS photo_data_url
       FROM employee_qr_tokens q
       JOIN employees e ON e.id = q.employee_id
+      LEFT JOIN employee_photos p ON p.employee_id = e.id
       WHERE q.token_hash = ?
       LIMIT 1
     `).bind(await sha256(token)).first();
@@ -452,8 +453,7 @@ async function handleApi(request, env) {
         name: profile.name || "",
         position: profile.position || "",
         division: profile.department || "",
-        employmentStatus: profile.status || "",
-        photoUrl: `/api/public-profile-photo?token=${encodeURIComponent(token)}`
+        photoDataUrl: profile.photo_data_url || ""
       }
     });
   }
