@@ -687,10 +687,19 @@ async function handleApi(request, env) {
     await ensureAttendanceTable(env);
     const body = await readBody(request);
     const action = String(body?.action || "");
-    const photo = String(body?.photo || "");
+    // Normalisasi spasi tersembunyi sebelum validasi data foto dari browser.
+    const photo = typeof body?.photo === "string" ? body.photo.trim() : "";
     if (!["check-in", "check-out"].includes(action)) return json({ success:false, message:"Jenis absensi tidak valid." },400);
-    if (!/^data:image[.]jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo) || photo.length > 1000000) {
-      return json({ success:false, message:"Foto wajib berupa JPEG dan ukuran maksimal sekitar 750 KB." },400);
+    const photoPrefix = "data:image/jpeg;base64,";
+    if (!photo.startsWith(photoPrefix)) {
+      return json({ success:false, message:"Format foto tidak dikenali. Silakan ambil ulang foto menggunakan kamera pada halaman absensi." },400);
+    }
+    const photoBase64 = photo.slice(photoPrefix.length);
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(photoBase64)) {
+      return json({ success:false, message:"Data foto tidak valid. Silakan ambil ulang foto." },400);
+    }
+    if (photo.length > 1000000) {
+      return json({ success:false, message:"Ukuran foto yang diterima server melebihi 750 KB. Silakan ambil ulang foto." },400);
     }
     const matches = await env.DB.prepare("SELECT id, nik, name FROM employees WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 2").bind(user.full_name || "").all();
     if (!matches.results.length) return json({ success:false, message:"Akun Anda belum terhubung dengan data karyawan. Minta Admin/HR menyamakan nama akun dengan nama karyawan." },404);
