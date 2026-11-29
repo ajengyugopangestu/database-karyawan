@@ -87,29 +87,30 @@
   function capturePhoto(){
     const video=$('attendanceVideo');if(!cameraStream||!video.videoWidth){showToast('Aktifkan kamera terlebih dahulu.');return;}
     const canvas=$('attendanceCaptureCanvas'),ctx=canvas.getContext('2d');
-    const maxBytes=300*1024;
-    let scale=Math.min(1,640/video.videoWidth),photo='',estimatedBytes=Infinity;
-    const qualities=[0.65,0.55,0.45,0.35];
-    // Ulangi kompresi dengan penurunan resolusi sampai ukuran aman tercapai.
-    for(let attempt=0;attempt<10;attempt++){
+    const targetBytes=120*1024;
+    let scale=Math.min(1,480/video.videoWidth),photo='',estimatedBytes=Infinity;
+    const qualities=[0.50,0.40,0.30,0.22];
+    // Prioritaskan ukuran file kecil: resolusi maksimum 480 px dan kualitas JPEG diturunkan bertahap.
+    for(let attempt=0;attempt<12;attempt++){
       canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
       canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
       ctx.drawImage(video,0,0,canvas.width,canvas.height);
       for(const quality of qualities){
         photo=canvas.toDataURL('image/jpeg',quality);
         estimatedBytes=Math.ceil((photo.length-'data:image/jpeg;base64,'.length)*3/4);
-        if(estimatedBytes<=maxBytes)break;
+        if(estimatedBytes<=targetBytes)break;
       }
-      if(estimatedBytes<=maxBytes)break;
-      scale*=0.75;
+      if(estimatedBytes<=targetBytes)break;
+      scale*=0.70;
     }
-    if(!photo||estimatedBytes>450*1024){
-      showToast('Ukuran foto masih terlalu besar. Silakan ambil ulang foto dengan pencahayaan yang cukup.');
+    if(!photo||estimatedBytes>180*1024){
+      showToast('Foto belum berhasil dikompres hingga ukuran aman. Coba ambil ulang dengan pencahayaan yang cukup.');
       return;
     }
     capturedPhoto=photo;
     $('attendanceCapturedPreview').src=capturedPhoto;$('attendanceCapturedPreview').hidden=false;
     $('captureAttendancePhoto').disabled=true;$('retakeAttendancePhoto').hidden=false;stopCamera();updateCameraPunchState();
+    showToast('Foto siap diunggah: '+Math.round(estimatedBytes/1024)+' KB.');
   }
   function updateCameraPunchState(){
     if(!$('submitCheckIn'))return;
