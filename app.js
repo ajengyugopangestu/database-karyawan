@@ -657,6 +657,8 @@ function refresh() {
 // FORM TAMBAH DAN EDIT KARYAWAN
 // ======================================
 
+let employeeFormDirty = false;
+
 function openModal(employee = null) {
     $("employeeForm").reset();
     $("photoInput").value = "";
@@ -674,16 +676,22 @@ function openModal(employee = null) {
         $(field).value = employee?.[field] || "";
     });
 
+    employeeFormDirty = false;
     $("employeeModal").hidden = false;
     document.body.style.overflow = "hidden";
 
     $("nik").focus();
 }
 
-function closeModal() {
+function closeModal(force = false) {
+    if (!force && employeeFormDirty && !confirm("Form berisi perubahan yang belum disimpan. Yakin ingin menutup form?")) return;
     $("employeeModal").hidden = true;
     document.body.style.overflow = "";
+    employeeFormDirty = false;
 }
+
+$("employeeForm").addEventListener("input", () => { employeeFormDirty = true; });
+$("employeeForm").addEventListener("change", () => { employeeFormDirty = true; });
 
 async function compressEmployeePhoto(file) {
     if (!file) return null;
@@ -915,10 +923,9 @@ $("downloadQRCode").addEventListener("click", () => {
     $(id).addEventListener("click", closeModal);
 });
 
+// Klik pada area gelap di luar form tidak menutup modal secara otomatis.
 $("employeeModal").addEventListener("click", e => {
-    if (e.target === $("employeeModal")) {
-        closeModal();
-    }
+    if (e.target === $("employeeModal")) e.preventDefault();
 });
 
 document.addEventListener("keydown", e => {
@@ -987,7 +994,7 @@ $("employeeForm").addEventListener("submit", async e => {
                 await apiRequest(`/api/employees/${encodeURIComponent(employeeId)}/photo`, { method: "POST", body: JSON.stringify({ dataUrl: await compressEmployeePhoto(selectedPhoto) }) });
             } catch (photoError) { photoWarning = " Data karyawan tersimpan, tetapi foto gagal disimpan: " + photoError.message; }
         }
-        closeModal();
+        closeModal(true);
         await loadEmployees();
         showToast((result.message || "Data karyawan berhasil disimpan.") + photoWarning);
     } catch (error) {
