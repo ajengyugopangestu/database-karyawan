@@ -1013,6 +1013,36 @@ async function handleApi(request, env) {
     return json({ success: true, message: "Akun pengguna berhasil diperbarui. Pengguna perlu login kembali." });
   }
 
+  // ADMIN MENGHAPUS AKUN PENGGUNA
+  if (userMatch && method === "DELETE") {
+    if (user.role !== "admin") {
+      return json({ success: false, message: "Hanya Admin yang dapat menghapus akun pengguna." }, 403);
+    }
+
+    const targetId = Number(userMatch[1]);
+    if (targetId === Number(user.id)) {
+      return json({ success: false, message: "Anda tidak dapat menghapus akun yang sedang digunakan." }, 400);
+    }
+
+    const target = await env.DB.prepare(
+      "SELECT id, username, role FROM users WHERE id = ? LIMIT 1"
+    ).bind(targetId).first();
+    if (!target) return json({ success: false, message: "Akun pengguna tidak ditemukan." }, 404);
+
+    if (target.role === "admin") {
+      const count = await env.DB.prepare(
+        "SELECT COUNT(*) AS total FROM users WHERE role = 'admin'"
+      ).first();
+      if (Number(count.total) <= 1) {
+        return json({ success: false, message: "Akun Admin terakhir tidak dapat dihapus." }, 400);
+      }
+    }
+
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(targetId).run();
+    await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(targetId).run();
+    return json({ success: true, message: `Akun "${target.username}" berhasil dihapus. Data karyawan dan riwayat absensi tetap tersimpan.` });
+  }
+
   return json({ success: false, message: "Endpoint tidak ditemukan." }, 404);
 }
 
