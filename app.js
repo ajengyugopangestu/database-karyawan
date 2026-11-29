@@ -438,7 +438,7 @@ function showPage(page) {
         el.classList.toggle("active", el.dataset.page === page);
     });
 
-    if (page === "users" && currentUser?.role !== "admin") {
+    if (["users", "audit"].includes(page) && currentUser?.role !== "admin") {
         showPage("attendance");
         return;
     }
@@ -451,6 +451,7 @@ function showPage(page) {
         dashboard: "Dashboard",
         employees: "Daftar Karyawan",
         users: "Manajemen Pengguna",
+        audit: "Audit Log Aktivitas",
         attendance: "Absensi",
         leave: "Pengajuan Cuti",
         profile: "Profil Saya",
@@ -462,6 +463,7 @@ function showPage(page) {
 
     if (page === "employees") renderEmployees();
     if (page === "users") loadUsers().catch(error => showToast(error.message || "Gagal memuat akun pengguna."));
+    if (page === "audit") loadAuditLogs().catch(error => showToast(error.message || "Gagal memuat Audit Log."));
     if (page === "idcard") loadMyIdCard().catch(error => showMyIdCardError(error.message || "Gagal memuat ID Card."));
 
     window.scrollTo({
