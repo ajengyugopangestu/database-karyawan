@@ -609,3 +609,9 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .qr-profile-details strong{font-size:15px;color:#263752;overflow-wrap:anywhere}
 .qr-profile-footer{text-align:center;padding:18px;color:#9aa5b5;font-size:11px;background:#fbfcfe}
 @media(max-width:520px){.id-card-area{padding:14px}.qr-profile-content{padding:25px 20px}.qr-profile-top{padding:21px 16px}.qr-profile-avatar{width:112px;height:149px;flex-basis:149px}}
+
+
+/* QR Code on personal ID card */
+.my-id-card-qr{display:flex;flex-direction:column;align-items:center;gap:8px;margin:22px auto 0;padding-top:18px;border-top:1px solid #edf0f5}
+.my-id-card-qr canvas,.my-id-card-qr img{width:112px!important;height:112px!important;image-rendering:pixelated}
+.my-id-card-qr small{font-size:10px;color:#8793a6;text-align:center}
