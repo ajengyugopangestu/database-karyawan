@@ -444,7 +444,16 @@ async function handleApi(request, env) {
       return json({ success: false, message: "Profil tidak ditemukan atau tautan QR sudah tidak berlaku." }, 404);
     }
 
-    return json({ success: true, employee: employeeResponse(profile) });
+    return json({
+      success: true,
+      employee: {
+        employeeId: profile.nik || String(profile.id),
+        name: profile.name || "",
+        position: profile.position || "",
+        division: profile.department || "",
+        employmentStatus: profile.status || ""
+      }
+    });
   }
 
   // SEMUA ENDPOINT SETELAH INI MEMERLUKAN LOGIN
