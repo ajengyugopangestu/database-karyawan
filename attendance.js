@@ -86,10 +86,25 @@
   }
   function capturePhoto(){
     const video=$('attendanceVideo');if(!cameraStream||!video.videoWidth){showToast('Aktifkan kamera terlebih dahulu.');return;}
-    const canvas=$('attendanceCaptureCanvas'),scale=Math.min(1,640/video.videoWidth);
-    canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
-    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
-    capturedPhoto=canvas.toDataURL('image/jpeg',0.72);
+    const canvas=$('attendanceCaptureCanvas'),ctx=canvas.getContext('2d');
+    const maxBytes=200*1024;
+    let scale=Math.min(1,640/video.videoWidth),photo='';
+    const qualities=[0.68,0.60,0.52,0.45];
+    // Kompresi bertahap: turunkan kualitas terlebih dahulu, lalu resolusi bila perlu.
+    for(let attempt=0;attempt<4;attempt++){
+      canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+      canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      for(const quality of qualities){
+        photo=canvas.toDataURL('image/jpeg',quality);
+        const estimatedBytes=Math.ceil((photo.length- 'data:image/jpeg;base64,'.length)*3/4);
+        if(estimatedBytes<=maxBytes)break;
+      }
+      const estimatedBytes=Math.ceil((photo.length- 'data:image/jpeg;base64,'.length)*3/4);
+      if(estimatedBytes<=maxBytes)break;
+      scale*=0.82;
+    }
+    capturedPhoto=photo;
     $('attendanceCapturedPreview').src=capturedPhoto;$('attendanceCapturedPreview').hidden=false;
     $('captureAttendancePhoto').disabled=true;$('retakeAttendancePhoto').hidden=false;stopCamera();updateCameraPunchState();
   }
