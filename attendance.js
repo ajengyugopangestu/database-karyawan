@@ -7,6 +7,7 @@
   const originalShowPage = window.showPage;
   window.showPage = function(page){ originalShowPage(page); if(page==='attendance'){ $('pageTitle').textContent='Absensi'; prepareForm(); loadAttendance().catch(e=>showToast(e.message||'Gagal memuat absensi.')); } };
   function prepareForm(){
+    if(!isManager() || !$('attendanceEmployee') || !$('attendanceDepartment') || !$('attendanceDate')) return;
     $('attendanceEmployee').innerHTML='<option value="">Pilih karyawan</option>'+employees.map(e=>'<option value="'+escapeHTML(e.id)+'">'+escapeHTML(e.name)+' — '+escapeHTML(e.nik)+'</option>').join('');
     const deps=[...new Set(employees.map(e=>String(e.department||'').trim()).filter(Boolean))].sort();
     $('attendanceDepartment').innerHTML='<option value="">Semua Departemen</option>'+deps.map(d=>'<option value="'+escapeHTML(d)+'">'+escapeHTML(d)+'</option>').join('');
@@ -18,6 +19,7 @@
     records=Array.isArray(result.attendance)?result.attendance:[];
     renderUserHistory();
     updateCameraPunchState();
+    if(!isManager()) return;
     $('attendancePeriodLabel').textContent=new Date(monthValue()+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
     prepareForm(); renderAttendance();
   }
@@ -36,7 +38,7 @@
     $('attendanceEntry').hidden=!isManager();$('attendanceAdminActions').hidden=false;
     document.querySelectorAll('.attendance-manage-col').forEach(el=>el.hidden=!isManager());
   }
-  $('attendanceForm').addEventListener('submit',async ev=>{
+  if($('attendanceForm')) $('attendanceForm').addEventListener('submit',async ev=>{
     ev.preventDefault();if(!isManager())return;
     $('attendanceFormMessage').textContent='Menyimpan...';
     const payload={employeeId:Number($('attendanceEmployee').value),date:$('attendanceDate').value,status:$('attendanceStatus').value,checkIn:$('attendanceCheckIn').value,checkOut:$('attendanceCheckOut').value,notes:$('attendanceNotes').value};
@@ -47,7 +49,7 @@
   $('attendanceRefresh').addEventListener('click',()=>loadAttendance().catch(e=>showToast(e.message)));
   $('attendanceMonth').addEventListener('change',()=>loadAttendance().catch(e=>showToast(e.message)));
   $('attendanceSearch').addEventListener('input',renderAttendance);$('attendanceDepartment').addEventListener('change',renderAttendance);
-  $('attendanceReset').addEventListener('click',()=>{setTimeout(()=>{$('attendanceDate').value=localISODate();$('attendanceFormMessage').textContent='';},0);});
+  if($('attendanceReset')) $('attendanceReset').addEventListener('click',()=>{setTimeout(()=>{$('attendanceDate').value=localISODate();$('attendanceFormMessage').textContent='';},0);});
   $('attendanceExport').addEventListener('click',()=>{
     const list=filtered(),month=monthValue();
     if(!window.XLSX){showToast('Library Excel belum termuat. Periksa koneksi internet lalu coba lagi.');return;}
