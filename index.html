@@ -68,14 +68,14 @@
       </div>
       <div class="content-card">
         <div class="card-heading"><div><h3>Karyawan Terbaru</h3><p>Lima data karyawan yang terakhir ditambahkan.</p></div><button class="btn btn-light" data-go="employees">Lihat semua →</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Nama Karyawan</th><th>NIK</th><th>Departemen</th><th>Jabatan</th><th>Status</th></tr></thead><tbody id="recentTable"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Nama Karyawan</th><th>ID Employee</th><th>Departemen</th><th>Jabatan</th><th>Status</th></tr></thead><tbody id="recentTable"></tbody></table></div>
       </div>
       <div class="notice"><strong>Database online:</strong> Data karyawan tersimpan pada Cloudflare D1 dan dapat diakses setelah login dari perangkat yang memiliki koneksi internet.</div>
     </section>
 
     <section class="page" id="employeesPage">
       <div class="toolbar">
-        <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari nama atau NIK karyawan..."></div>
+        <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari nama atau ID Employee..."></div>
         <select id="departmentFilter" aria-label="Filter departemen"><option value="">Semua Departemen</option></select>
         <select id="statusFilter" aria-label="Filter status"><option value="">Semua Status</option><option>Tetap</option><option>Kontrak</option><option>Magang</option></select>
         <button class="btn btn-light" id="exportBtn" data-manage-only>⇩ Export CSV</button>
@@ -83,7 +83,7 @@
       </div>
       <div class="content-card">
         <div class="card-heading"><div><h3>Daftar Karyawan</h3><p id="tableCount">0 data karyawan</p></div></div>
-        <div class="table-wrap"><table><thead><tr><th>Nama Karyawan</th><th>NIK</th><th>Departemen</th><th>Jabatan</th><th>Tanggal Masuk</th><th>Status</th><th id="employeeActionHeading">Aksi</th></tr></thead><tbody id="employeeTable"></tbody></table></div>
+        <div class="table-wrap"><table><thead><tr><th>Nama Karyawan</th><th>ID Employee</th><th>Departemen</th><th>Jabatan</th><th>Tanggal Masuk</th><th>Status</th><th id="employeeActionHeading">Aksi</th></tr></thead><tbody id="employeeTable"></tbody></table></div>
         <div class="empty-state" id="emptyState" hidden><div class="empty-icon">♙</div><strong>Data karyawan belum tersedia</strong><p>Tambahkan data karyawan untuk mulai menggunakan aplikasi.</p><button class="btn btn-primary" id="emptyAddBtn" data-manage-only>＋ Tambah Karyawan</button></div>
       </div>
     </section>
@@ -161,7 +161,7 @@
            <label>Keterangan<input type="text" id="attendanceNotes" maxlength="500" placeholder="Opsional"></label>
            <div class="attendance-form-actions"><button class="btn btn-primary" type="submit">Simpan Absensi</button><button class="btn btn-light" type="reset" id="attendanceReset">Reset Form</button><span id="attendanceFormMessage" role="status" aria-live="polite"></span></div>
          </form>
-       </div><div class="content-card attendance-filters"><label>Bulan<input type="month" id="attendanceMonth"></label><label>Departemen<select id="attendanceDepartment"><option value="">Semua Departemen</option></select></label><label>Pencarian<input id="attendanceSearch" type="search" placeholder="Cari nama / NIK"></label><button class="btn btn-light" id="attendanceRefresh">Tampilkan</button></div><div class="stats-grid"><article class="stat-card"><div class="stat-label">Total Catatan</div><div class="stat-value" id="attendanceTotal">0</div></article><article class="stat-card"><div class="stat-label">Hadir</div><div class="stat-value" id="attendancePresent">0</div></article><article class="stat-card"><div class="stat-label">Izin</div><div class="stat-value" id="attendancePermit">0</div></article><article class="stat-card"><div class="stat-label">Sakit</div><div class="stat-value" id="attendanceSick">0</div></article><article class="stat-card"><div class="stat-label">Alpha</div><div class="stat-value" id="attendanceAbsent">0</div></article></div><div class="content-card"><div class="card-heading"><div><h3>Rekap Absensi Bulanan</h3><p id="attendancePeriodLabel">Pilih periode untuk menampilkan data.</p></div></div><div class="table-wrap"><table class="attendance-table"><thead><tr><th>Tanggal</th><th>NIK</th><th>Nama Karyawan</th><th>Departemen</th><th>Status</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Keterangan</th><th class="attendance-manage-col">Aksi</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="9">Memuat data absensi...</td></tr></tbody></table></div></div><div class="notice" id="attendanceAccessNote">Admin/HR dapat melihat rekap absensi seluruh karyawan.</div>
+       </div><div class="content-card attendance-filters"><label>Bulan<input type="month" id="attendanceMonth"></label><label>Departemen<select id="attendanceDepartment"><option value="">Semua Departemen</option></select></label><label>Pencarian<input id="attendanceSearch" type="search" placeholder="Cari nama / ID Employee"></label><button class="btn btn-light" id="attendanceRefresh">Tampilkan</button></div><div class="stats-grid"><article class="stat-card"><div class="stat-label">Total Catatan</div><div class="stat-value" id="attendanceTotal">0</div></article><article class="stat-card"><div class="stat-label">Hadir</div><div class="stat-value" id="attendancePresent">0</div></article><article class="stat-card"><div class="stat-label">Izin</div><div class="stat-value" id="attendancePermit">0</div></article><article class="stat-card"><div class="stat-label">Sakit</div><div class="stat-value" id="attendanceSick">0</div></article><article class="stat-card"><div class="stat-label">Alpha</div><div class="stat-value" id="attendanceAbsent">0</div></article></div><div class="content-card"><div class="card-heading"><div><h3>Rekap Absensi Bulanan</h3><p id="attendancePeriodLabel">Pilih periode untuk menampilkan data.</p></div></div><div class="table-wrap"><table class="attendance-table"><thead><tr><th>Tanggal</th><th>ID Employee</th><th>Nama Karyawan</th><th>Departemen</th><th>Status</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Keterangan</th><th class="attendance-manage-col">Aksi</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="9">Memuat data absensi...</td></tr></tbody></table></div></div><div class="notice" id="attendanceAccessNote">Admin/HR dapat melihat rekap absensi seluruh karyawan.</div>
       </div>
     </section>
     <section class="page" id="usersPage" hidden>
@@ -193,7 +193,7 @@
         <input type="hidden" id="editId">
         <div class="form-grid">
           <label class="full">Foto Karyawan <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp"><small class="field-hint">Opsional. JPG, PNG, atau WebP. Foto otomatis dikompres.</small><img id="photoPreview" alt="Pratinjau foto karyawan" hidden style="width:112px;height:112px;object-fit:cover;border-radius:16px;margin-top:10px"></label>
-          <label class="full">NIK / Employee ID <b>*</b><input id="nik" required maxlength="30" placeholder="Contoh: EMP-001"></label>
+          <label class="full">ID Employee <b>*</b><input id="nik" required maxlength="30" placeholder="Contoh: EMP-001"></label>
           <label>Nama Lengkap <b>*</b><input id="name" required maxlength="100" placeholder="Nama sesuai identitas"></label>
           <label>Jenis Kelamin<select id="gender"><option value="">Pilih jenis kelamin</option><option>Laki-laki</option><option>Perempuan</option></select></label>
           <label>Tempat Lahir<input id="birthPlace" maxlength="60" placeholder="Kota kelahiran"></label>
