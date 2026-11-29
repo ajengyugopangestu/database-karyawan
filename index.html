@@ -95,10 +95,13 @@
       <div class="content-card id-card-area">
         <div id="myIdCardLoading" class="empty-state">Memuat data ID Card...</div>
         <div id="myIdCardError" class="form-error" role="alert"></div>
-        <div id="myIdCardPreview" class="employee-id-card" hidden>
-          <div class="id-card-brand"><img src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><div><strong>PT PUTRANATA ADI MANDIRI</strong><small>EMPLOYEE IDENTITY CARD</small></div></div>
-          <div class="id-card-content"><div class="id-card-avatar" id="myIdCardInitials">HR</div><div class="id-card-info"><h3 id="myIdCardName">—</h3><p><b>NIK</b><span id="myIdCardNik">—</span></p><p><b>Jabatan</b><span id="myIdCardPosition">—</span></p><p><b>Departemen</b><span id="myIdCardDepartment">—</span></p><p><b>Status</b><span id="myIdCardStatus">—</span></p></div><div class="id-card-qr" id="myIdCardQr"></div></div>
-          <div class="id-card-footer">KARTU IDENTITAS KARYAWAN · PT PUTRANATA ADI MANDIRI</div>
+        <div id="myIdCardPreview" class="qr-profile-card" hidden>
+          <div class="qr-profile-top"><img src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><strong>PT PUTRANATA ADI MANDIRI</strong><small>Employee Profile</small></div>
+          <div class="qr-profile-content"><div class="qr-profile-eyebrow">EMPLOYEE INFORMATION</div>
+            <div class="qr-profile-identity"><div class="qr-profile-avatar"><span id="myIdCardInitials">HR</span><img id="myIdCardPhoto" alt="Foto karyawan" hidden></div><div><h3 id="myIdCardName">—</h3><p>Employee ID: <strong id="myIdCardNik">—</strong></p></div></div>
+            <div class="qr-profile-details"><div><small>Position</small><strong id="myIdCardPosition">—</strong></div><div><small>Division</small><strong id="myIdCardDepartment">—</strong></div></div>
+          </div>
+          <div class="qr-profile-footer">Employee Profile · PT Putranata Adi Mandiri</div>
         </div>
         <p class="id-card-note">Kartu hanya menampilkan data karyawan yang terhubung dengan akun Anda. Pengguna lain tidak dapat meminta atau mengunduh ID Card Anda melalui menu ini.</p>
       </div>
