@@ -1014,8 +1014,55 @@ async function generateEmployeeQRCode() {
             text: profileUrl,
             width: 240,
             height: 240,
-            correctLevel: QRCode.CorrectLevel.M
+            // High error correction helps keep the QR readable with a centered logo.
+            correctLevel: QRCode.CorrectLevel.H
         });
+
+        // Tempatkan logo resmi perusahaan di tengah QR dengan latar putih.
+        // QR tetap menggunakan level koreksi error H agar mudah dipindai.
+        const qrCanvas = qrContainer.querySelector("canvas");
+        if (qrCanvas) {
+            try {
+                const logo = new Image();
+                logo.crossOrigin = "anonymous";
+                logo.src = "/api/public-company-logo";
+                await new Promise((resolve, reject) => {
+                    logo.onload = resolve;
+                    logo.onerror = () => reject(new Error("Logo perusahaan tidak dapat dimuat."));
+                });
+
+                const ctx = qrCanvas.getContext("2d");
+                const logoSize = 44;
+                const padding = 8;
+                const centerX = qrCanvas.width / 2;
+                const centerY = qrCanvas.height / 2;
+                const boxSize = logoSize + padding * 2;
+
+                ctx.save();
+                ctx.fillStyle = "#ffffff";
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(
+                    centerX - boxSize / 2,
+                    centerY - boxSize / 2,
+                    boxSize,
+                    boxSize,
+                    8
+                );
+                ctx.fill();
+                ctx.drawImage(
+                    logo,
+                    centerX - logoSize / 2,
+                    centerY - logoSize / 2,
+                    logoSize,
+                    logoSize
+                );
+                ctx.restore();
+            } catch (logoError) {
+                console.warn("Logo tidak dapat ditambahkan ke QR:", logoError);
+            }
+        }
 
         $("qrcodeNumber").textContent = employee.nik;
         $("qrcodeName").textContent = employee.name;
@@ -1040,7 +1087,15 @@ $("downloadQRCode").addEventListener("click", () => {
     const qrContainer = $("employeeQRCode");
     const canvas = qrContainer.querySelector("canvas");
     const image = qrContainer.querySelector("img");
-    const imageURL = canvas ? canvas.toDataURL("image/png") : image?.src;
+    let imageURL = image?.src || "";
+    if (canvas) {
+        try {
+            imageURL = canvas.toDataURL("image/png");
+        } catch (error) {
+            showToast("QR Code tidak dapat disiapkan untuk diunduh.");
+            return;
+        }
+    }
 
     if (!imageURL) {
         showToast("Generate QR Code terlebih dahulu!");
