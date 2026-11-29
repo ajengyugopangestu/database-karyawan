@@ -352,16 +352,16 @@ function openUserModal(account = null) {
     $("saveUserBtn").textContent = account ? "Simpan Perubahan" : "Buat Akun";
     $("accountFullName").value = account?.fullName || "";
     $("accountUsername").value = account?.username || "";
-    $("accountUsername").readOnly = Boolean(account);
+    $("accountUsername").readOnly = false;
     $("accountRole").value = account?.role || "user";
     $("accountActive").value = account?.isActive ? "1" : "0";
     $("accountActive").disabled = !account;
     $("accountPassword").value = "";
     $("accountPassword").required = !account;
-    $("accountPassword").placeholder = account ? "Kosongkan jika tidak ingin mengubah password" : "Minimal 12 karakter";
+    $("accountPassword").placeholder = account ? "Kosongkan jika tidak ingin mengubah password" : "Minimal 6 karakter";
     $("passwordHint").textContent = account
-        ? "Opsional saat edit. Isi minimal 12 karakter jika ingin mengganti password."
-        : "Wajib diisi, minimal 12 karakter.";
+        ? "Opsional saat edit. Isi minimal 6 karakter jika ingin mengganti password."
+        : "Wajib diisi, minimal 6 karakter.";
     $("userModal").hidden = false;
     document.body.style.overflow = "hidden";
 }
@@ -397,8 +397,8 @@ $("userForm").addEventListener("submit", async event => {
 
     const id = $("userEditId").value;
     const password = $("accountPassword").value;
-    if ((!id && password.length < 12) || (password && password.length < 12)) {
-        $("userFormError").textContent = "Password harus minimal 12 karakter.";
+    if ((!id && password.length < 6) || (password && password.length < 6)) {
+        $("userFormError").textContent = "Password harus minimal 6 karakter.";
         return;
     }
 
