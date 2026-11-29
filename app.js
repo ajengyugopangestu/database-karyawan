@@ -700,10 +700,22 @@ function readForm() {
 function openDetail(employee) {
     detailEmployeeId = employee.id;
 
-    $("detailInitials").textContent = initials(employee.name);
-    $("detailPhoto").hidden = true; $("detailPhoto").removeAttribute("src");
-    if (employee.photoUrl) { $("detailPhoto").src = employee.photoUrl + "?v=" + encodeURIComponent(employee.updatedAt || employee.id); $("detailPhoto").hidden = false; }
-    $("detailPhoto").onerror = () => { $("detailPhoto").hidden = true; };
+    const detailAvatar = $("detailAvatar");
+    const detailInitials = $("detailInitials");
+    const detailPhoto = $("detailPhoto");
+    detailInitials.textContent = initials(employee.name);
+    detailAvatar.classList.remove("has-photo");
+    detailPhoto.hidden = true;
+    detailPhoto.onload = () => {
+        detailAvatar.classList.add("has-photo");
+        detailPhoto.hidden = false;
+    };
+    detailPhoto.onerror = () => {
+        detailAvatar.classList.remove("has-photo");
+        detailPhoto.hidden = true;
+    };
+    detailPhoto.removeAttribute("src");
+    if (employee.photoUrl) detailPhoto.src = employee.photoUrl + "?v=" + encodeURIComponent(employee.updatedAt || employee.id);
 
     const rows = [
         ["Nama", employee.name],
