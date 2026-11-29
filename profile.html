@@ -59,6 +59,7 @@
       <footer class="footer">Employee Profile · PT Putranata Adi Mandiri</footer>
     </section>
   </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const $=id=>document.getElementById(id);
     const LOGO_URL="/api/public-company-logo";
@@ -174,10 +175,23 @@
         drawCenteredText(ctx,"Position",1215,"26px Arial","#7b8799");
         drawCenteredText(ctx,currentEmployee.position,1270,"bold 36px Arial","#263752",1050);
         ctx.strokeStyle="#edf0f5";ctx.beginPath();ctx.moveTo(100,1325);ctx.lineTo(1100,1325);ctx.stroke();
-        drawCenteredText(ctx,"Division",1400,"26px Arial","#7b8799");
-        drawCenteredText(ctx,currentEmployee.division,1455,"bold 36px Arial","#263752",1050);
-        ctx.fillStyle="#fbfcfe";ctx.fillRect(x,1600,w,165);
-        drawCenteredText(ctx,"Employee Profile · PT Putranata Adi Mandiri",1685,"24px Arial","#9aa5b5",1050);
+        drawCenteredText(ctx,"Division",1320,"26px Arial","#7b8799");
+        drawCenteredText(ctx,currentEmployee.division,1370,"bold 36px Arial","#263752",1050);
+        const qrToken=new URLSearchParams(location.search).get("token")||"";
+        if(qrToken && typeof QRCode!=="undefined"){
+          const qrHolder=document.createElement("div");
+          const profileUrl=new URL("/profile.html?token="+encodeURIComponent(qrToken),location.origin).toString();
+          new QRCode(qrHolder,{text:profileUrl,width:180,height:180,correctLevel:QRCode.CorrectLevel.H});
+          const qrCanvas=qrHolder.querySelector("canvas");
+          if(qrCanvas){
+            const qrSize=150,qrX=(1200-qrSize)/2,qrY=1430;
+            ctx.fillStyle="#ffffff";ctx.fillRect(qrX-10,qrY-10,qrSize+20,qrSize+20);
+            ctx.drawImage(qrCanvas,qrX,qrY,qrSize,qrSize);
+          }
+        }
+        ctx.fillStyle="#fbfcfe";ctx.fillRect(x,1635,w,130);
+        drawCenteredText(ctx,"Scan QR Code to View Employee Profile",1680,"22px Arial","#7b8799",1050);
+        drawCenteredText(ctx,"PT Putranata Adi Mandiri",1720,"20px Arial","#9aa5b5",1050);
         ctx.restore();
         const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
         if(!blob)throw new Error("Gagal membuat file gambar.");
