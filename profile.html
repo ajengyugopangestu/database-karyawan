@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Employee Profile | PT Putranata Adi Mandiri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#eef1f6;color:#182235;font-family:'DM Sans',Arial,sans-serif;padding:24px 14px}
+    .profile-shell{width:min(100%,1050px);margin:0 auto;background:#fff;border:1px solid #e4e9f1;border-radius:16px;box-shadow:0 18px 55px #172b4d12;padding:24px}
+    .toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.eyebrow{font-size:13px;font-weight:800;letter-spacing:1.2px;color:#9aa7bb}
+    .company-logo{font-size:11px;color:#7b8799;font-weight:700}
+    .biodata-card{border:1px solid #888;padding:42px 28px 30px;color:#111;font-family:'Courier Prime','Courier New',monospace}
+    .biodata-card h1{background:#fff500;text-align:center;font-size:clamp(22px,3vw,34px);line-height:1.3;margin:8px 0 52px;padding:5px 8px;font-weight:700}
+    .biodata-card h2{font-size:25px;margin:0 0 24px}.biodata-info{display:flex;align-items:flex-start;gap:42px;width:100%;margin:0 12px 30px}
+    .avatar{width:72px;height:72px;flex:0 0 72px;border-radius:50%;display:grid;place-items:center;background:#eaf0ff;color:#3569e8;font:800 23px 'DM Sans',sans-serif;border:4px solid #d7e2ff}
+    .detail-list{margin:0;flex:1;min-width:0}.detail-row{display:grid;grid-template-columns:205px minmax(0,1fr);font-size:18px;line-height:1.9}
+    .detail-row dt{font-weight:700}.detail-row dd{margin:0;overflow-wrap:anywhere}
+    .biodata-card h3{font-size:25px;margin:28px 0 18px}.company-details{margin:0;padding-left:34px;font-size:18px;line-height:1.8}
+    .company-details li strong{display:inline-block;min-width:105px}.company-details li span{display:inline-block;width:18px}.company-details li em{font-style:italic}
+    .extra{margin:26px 0 0 34px;color:#596273;font:15px 'DM Sans',sans-serif}
+    .footer{text-align:center;color:#98a2b3;font-size:12px;margin-top:18px}
+    .state{min-height:55vh;display:grid;place-items:center;text-align:center;color:#68758a}.state strong{display:block;color:#24344d;font-size:18px;margin-bottom:7px}
+    .state-card{max-width:430px;padding:30px}.state[hidden],.profile-content[hidden]{display:none}
+    @media(max-width:650px){body{padding:10px 7px}.profile-shell{padding:12px;border-radius:12px}.biodata-card{padding:20px 12px}.biodata-card h1{font-size:20px;margin:6px 0 30px}.biodata-card h2,.biodata-card h3{font-size:18px}.biodata-info{gap:13px;margin:0 2px 22px}.avatar{width:46px;height:46px;flex-basis:46px;font-size:15px;border-width:3px}.detail-row{grid-template-columns:118px minmax(0,1fr);font-size:12px;line-height:1.8}.company-details{font-size:13px;padding-left:20px}.company-details li strong{min-width:68px}.extra{margin:18px 0 0 20px;font-size:11px}}
+    @media print{body{background:#fff;padding:0}.profile-shell{box-shadow:none;border:0;width:100%;padding:0}.toolbar,.footer{display:none}.biodata-card{border:1px solid #777}}
+  </style>
+</head>
+<body>
+  <main class="profile-shell">
+    <div class="toolbar"><span class="eyebrow">EMPLOYEE PROFILE</span><span class="company-logo">PT PUTRANATA ADI MANDIRI</span></div>
+    <section class="state" id="loadingState"><div class="state-card"><strong>Memuat profil karyawan...</strong><span>Mohon tunggu sebentar.</span></div></section>
+    <section class="state" id="errorState" hidden><div class="state-card"><strong>Profil tidak dapat ditampilkan</strong><span id="errorMessage">Tautan profil tidak valid atau sudah tidak tersedia.</span></div></section>
+    <section class="profile-content" id="profileContent" hidden>
+      <article class="biodata-card">
+        <h1>BIODATA KARYAWAN</h1>
+        <h2>Informasi</h2>
+        <div class="biodata-info"><div class="avatar" id="avatar">-</div><dl class="detail-list" id="detailFields"></dl></div>
+        <h3>PT PUTRANATA ADI MANDIRI</h3>
+        <ul class="company-details"><li><strong>Divisi</strong><span>:</span><em id="department">—</em></li><li><strong>Role</strong><span>:</span><em id="position">—</em></li></ul>
+        <div class="extra" id="extra"></div>
+      </article>
+      <div class="footer">Employee Profile · PT Putranata Adi Mandiri</div>
+    </section>
+  </main>
+  <script>
+    const $=id=>document.getElementById(id);
+    const escapeHTML=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const formatDate=value=>{if(!value)return "—";const p=String(value).split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:value};
+    const initials=name=>String(name||"").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase()||"?";
+    async function loadProfile(){
+      const token=new URLSearchParams(location.search).get("token")||"";
+      if(!token){showError("Token profil tidak ditemukan pada tautan QR Code.");return}
+      try{
+        const response=await fetch("/api/public-profile?token="+encodeURIComponent(token),{headers:{"Accept":"application/json"},cache:"no-store"});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||!result.success)throw new Error(result.message||"Profil tidak ditemukan.");
+        renderProfile(result.employee);
+      }catch(error){showError(error.message||"Terjadi kesalahan saat memuat profil.")}
+    }
+    function showError(message){$("loadingState").hidden=true;$("profileContent").hidden=true;$("errorMessage").textContent=message;$("errorState").hidden=false}
+    function renderProfile(employee){
+      const rows=[
+        ["Nama",employee.name],["NIK",employee.nik],["Jenis Kelamin",employee.gender],
+        ["Tempat, Tgl. Lahir",[employee.birthPlace,formatDate(employee.birthDate)].filter((v,i)=>i===0?v&&v!=="—":v!=="—").join(", ")],
+        ["Agama",employee.religion],["Office",employee.office],["Alamat",employee.address],
+        ["Email",employee.email],["No. HP",employee.phone]
+      ];
+      $("avatar").textContent=initials(employee.name);
+      $("detailFields").innerHTML=rows.map(([label,value])=>'<div class="detail-row"><dt>'+escapeHTML(label)+'</dt><dd>'+escapeHTML(value||"—")+'</dd></div>').join("");
+      $("department").textContent=employee.department||"—";
+      $("position").textContent=employee.position||"—";
+      $("extra").textContent=[
+        employee.education?"Pendidikan: "+employee.education:"",
+        employee.joinDate?"Tanggal Masuk: "+formatDate(employee.joinDate):"",
+        employee.status?"Status: "+employee.status:""
+      ].filter(Boolean).join(" • ");
+      $("loadingState").hidden=true;$("errorState").hidden=true;$("profileContent").hidden=false;
+    }
+    loadProfile();
+  </script>
+</body>
+</html>
