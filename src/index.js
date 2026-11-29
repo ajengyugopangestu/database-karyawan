@@ -313,7 +313,7 @@ async function handleApi(request, env) {
     if (newPassword.length < 12) {
       return json({
         success: false,
-        message: "Password minimal 12 karakter."
+        message: "Password minimal 6 karakter."
       }, 400);
     }
 
@@ -371,7 +371,7 @@ async function handleApi(request, env) {
         fullName.length < 2 || password.length < 12) {
       return json({
         success: false,
-        message: "Username minimal 3 karakter dan password minimal 12 karakter."
+        message: "Username minimal 3 karakter dan password minimal 6 karakter."
       }, 400);
     }
 
@@ -578,7 +578,7 @@ async function handleApi(request, env) {
     const body = await readBody(request);
     const currentPassword = String(body?.currentPassword || "");
     const newPassword = String(body?.newPassword || "");
-    if (newPassword.length < 12) return json({ success: false, message: "Password baru minimal 12 karakter." }, 400);
+    if (newPassword.length < 6) return json({ success: false, message: "Password baru minimal 6 karakter." }, 400);
     const account = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ? LIMIT 1").bind(user.id).first();
     if (!account || !(await verifyPassword(currentPassword, account.password_hash))) return json({ success: false, message: "Password saat ini tidak sesuai." }, 400);
     const passwordHash = await hashPassword(newPassword);
@@ -895,7 +895,7 @@ async function handleApi(request, env) {
     const role = String(body?.role || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 12 ||
+        fullName.length < 2 || password.length < 6 ||
         !["admin", "hr", "user"].includes(role)) {
       return json({ success: false, message: "Username harus 3–40 karakter, nama minimal 2 karakter, password minimal 12 karakter, dan role harus valid." }, 400);
     }
@@ -925,18 +925,19 @@ async function handleApi(request, env) {
     const targetId = Number(userMatch[1]);
     const body = await readBody(request);
     const fullName = String(body?.fullName || "").trim();
+    const username = String(body?.username || "").trim();
     const role = String(body?.role || "");
     const isActive = body?.isActive === true;
     const password = String(body?.password || "");
 
-    if (fullName.length < 2 || !["admin", "hr", "user"].includes(role) ||
-        (password && password.length < 12) ||
+    if (fullName.length < 2 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !["admin", "hr", "user"].includes(role) ||
+        (password && password.length < 6) ||
         typeof body?.isActive !== "boolean") {
-      return json({ success: false, message: "Data akun tidak valid. Password baru minimal 12 karakter." }, 400);
+      return json({ success: false, message: "Data akun tidak valid. Username harus 3–40 karakter dan password baru minimal 6 karakter." }, 400);
     }
 
     const target = await env.DB.prepare(
-      "SELECT id, role, is_active FROM users WHERE id = ? LIMIT 1"
+      "SELECT id, username, role, is_active FROM users WHERE id = ? LIMIT 1"
     ).bind(targetId).first();
 
     if (!target) return json({ success: false, message: "Akun pengguna tidak ditemukan." }, 404);
@@ -955,16 +956,23 @@ async function handleApi(request, env) {
       }
     }
 
-    if (password) {
-      await env.DB.prepare(`
-        UPDATE users SET full_name = ?, role = ?, is_active = ?, password_hash = ?
-        WHERE id = ?
-      `).bind(fullName, role, isActive ? 1 : 0, await hashPassword(password), targetId).run();
-    } else {
-      await env.DB.prepare(`
-        UPDATE users SET full_name = ?, role = ?, is_active = ?
-        WHERE id = ?
-      `).bind(fullName, role, isActive ? 1 : 0, targetId).run();
+    try {
+      if (password) {
+        await env.DB.prepare(`
+          UPDATE users SET username = ?, full_name = ?, role = ?, is_active = ?, password_hash = ?
+          WHERE id = ?
+        `).bind(username, fullName, role, isActive ? 1 : 0, await hashPassword(password), targetId).run();
+      } else {
+        await env.DB.prepare(`
+          UPDATE users SET username = ?, full_name = ?, role = ?, is_active = ?
+          WHERE id = ?
+        `).bind(username, fullName, role, isActive ? 1 : 0, targetId).run();
+      }
+    } catch (error) {
+      if (String(error.message).includes("UNIQUE")) {
+        return json({ success: false, message: "Username sudah digunakan oleh akun lain." }, 409);
+      }
+      throw error;
     }
 
     // Cabut seluruh sesi akun yang diubah agar perubahan role/status/password
