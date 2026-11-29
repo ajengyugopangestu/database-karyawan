@@ -461,11 +461,18 @@ async function handleApi(request, env) {
       .replace(/\s+/g, " ")
       .trim()
       .toLocaleLowerCase("id-ID");
-    const rows = await env.DB.prepare("SELECT * FROM employees").all();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS employee_photos (employee_id INTEGER PRIMARY KEY, data_url TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE)").run();
+    const rows = await env.DB.prepare(`
+      SELECT e.*, p.data_url AS photo_data_url
+      FROM employees e
+      LEFT JOIN employee_photos p ON p.employee_id = e.id
+    `).all();
     const matches = rows.results.filter(row => normalizeName(row.name) === normalizeName(user.full_name));
     if (!matches.length) return json({ success: false, message: "Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR." }, 404);
     if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu data karyawan. Hubungi Admin/HR." }, 409);
-    return json({ success: true, employee: employeeResponse(matches[0]) });
+    const employee = employeeResponse(matches[0]);
+    employee.photoDataUrl = matches[0].photo_data_url || "";
+    return json({ success: true, employee });
   }
 
   // LOGO PERUSAHAAN SAME-ORIGIN UNTUK MENCEGAH CANVAS TERCEMAR CORS
