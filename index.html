@@ -29,11 +29,11 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand"><div class="brand-mark">HR</div><div><strong>Selamat Datang di Database Karyawan</strong><small>Human Resources</small></div></div>
     <div class="nav-label">MENU UTAMA</div>
-    <button class="nav-item active" data-page="dashboard"><span>▦</span> Dashboard</button>
-    <button class="nav-item" data-page="employees"><span>♙</span> Data Karyawan</button>
-    <button class="nav-item" data-page="departments"><span>▦</span> Departemen & Jabatan</button>
-    <button class="nav-item" data-page="calendar"><span>▣</span> Kalender & Ulang Tahun</button>
-    <button class="nav-item" data-page="reports"><span>▤</span> Laporan</button>
+    <button class="nav-item active" data-page="dashboard" data-manage-only><span>▦</span> Dashboard</button>
+    <button class="nav-item" data-page="employees"><span>♙</span> Daftar Karyawan</button>
+    <button class="nav-item" data-page="departments" data-manage-only><span>▦</span> Departemen & Jabatan</button>
+    <button class="nav-item" data-page="calendar" data-manage-only><span>▣</span> Kalender & Ulang Tahun</button>
+    <button class="nav-item" data-page="reports" data-manage-only><span>▤</span> Laporan</button>
     <button class="nav-item" data-page="attendance"><span>◷</span> Absensi</button>
     <button class="nav-item" data-page="leave"><span>▤</span> Pengajuan Cuti</button>
     <button class="nav-item" data-page="profile"><span>♙</span> Profil Saya</button>
@@ -107,7 +107,35 @@
       </div>
       <div class="notice">Perhitungan durasi cuti menggunakan hari kerja Senin–Jumat. Hari libur nasional belum dikurangi otomatis. Pengajuan yang disetujui akan mengurangi kuota tahunan.</div>
     </section>
-    <section class="page" id="attendancePage"><div class="welcome"><div><h2>Absensi Karyawan</h2><p>Kelola kehadiran harian dan rekap absensi bulanan.</p></div><div class="inline-actions" id="attendanceAdminActions"><button class="btn btn-primary" id="attendanceExport">Export Excel (.xlsx)</button></div></div><div class="content-card attendance-filters"><label>Bulan<input type="month" id="attendanceMonth"></label><label>Departemen<select id="attendanceDepartment"><option value="">Semua Departemen</option></select></label><label>Pencarian<input id="attendanceSearch" type="search" placeholder="Cari nama / NIK"></label><button class="btn btn-light" id="attendanceRefresh">Tampilkan</button></div><div class="stats-grid"><article class="stat-card"><div class="stat-label">Total Catatan</div><div class="stat-value" id="attendanceTotal">0</div></article><article class="stat-card"><div class="stat-label">Hadir</div><div class="stat-value" id="attendancePresent">0</div></article><article class="stat-card"><div class="stat-label">Izin</div><div class="stat-value" id="attendancePermit">0</div></article><article class="stat-card"><div class="stat-label">Sakit</div><div class="stat-value" id="attendanceSick">0</div></article><article class="stat-card"><div class="stat-label">Alpha</div><div class="stat-value" id="attendanceAbsent">0</div></article></div><div class="content-card"><div class="card-heading"><div><h3>Rekap Absensi Bulanan</h3><p id="attendancePeriodLabel">Pilih periode untuk menampilkan data.</p></div></div><div class="table-wrap"><table class="attendance-table"><thead><tr><th>Tanggal</th><th>NIK</th><th>Nama Karyawan</th><th>Departemen</th><th>Status</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Keterangan</th><th class="attendance-manage-col">Aksi</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="9">Memuat data absensi...</td></tr></tbody></table></div></div><div class="notice" id="attendanceAccessNote">Admin/HR dapat mencatat dan memperbarui absensi. User hanya dapat melihat catatan absensinya sendiri.</div></section>
+    <section class="page" id="attendancePage">
+      <div id="userAttendancePanel" class="user-attendance-panel" data-user-only>
+        <div class="welcome"><div><h2>Absensi Saya</h2><p>Ambil foto secara langsung melalui kamera untuk mencatat kehadiran.</p></div><span class="attendance-date-pill" id="attendanceTodayLabel">Memuat tanggal...</span></div>
+        <div class="content-card camera-card">
+          <div class="camera-stage">
+            <video id="attendanceVideo" autoplay muted playsinline hidden></video>
+            <img id="attendanceCapturedPreview" alt="Foto bukti absensi" hidden>
+            <div id="attendanceCameraPlaceholder" class="camera-placeholder"><span>📷</span><strong>Kamera belum diaktifkan</strong><small>Gunakan tombol di bawah untuk mengaktifkan kamera perangkat.</small></div>
+          </div>
+          <canvas id="attendanceCaptureCanvas" hidden></canvas>
+          <div class="camera-controls">
+            <button class="btn btn-light" type="button" id="startAttendanceCamera">Aktifkan Kamera</button>
+            <button class="btn btn-light" type="button" id="captureAttendancePhoto" disabled>Ambil Foto</button>
+            <button class="btn btn-light" type="button" id="retakeAttendancePhoto" hidden>Ulangi Foto</button>
+            <button class="btn btn-primary" type="button" id="submitCheckIn" disabled>Check-in</button>
+            <button class="btn btn-primary" type="button" id="submitCheckOut" disabled>Check-out</button>
+          </div>
+          <p class="camera-hint">Foto wajib diambil langsung dari kamera. Waktu dan tanggal dicatat oleh server (WIB/UTC+7). Pastikan izin kamera diberikan pada browser.</p>
+          <div id="attendancePunchMessage" class="attendance-punch-message" role="status" aria-live="polite"></div>
+        </div>
+        <div class="content-card user-attendance-history">
+          <div class="card-heading"><div><h3>Riwayat Absensi Saya</h3><p>Rekap kehadiran pribadi pada bulan berjalan.</p></div></div>
+          <div class="table-wrap"><table class="attendance-table"><thead><tr><th>Tanggal</th><th>Status</th><th>Check-in</th><th>Check-out</th><th>Bukti Foto</th></tr></thead><tbody id="userAttendanceRows"><tr><td colspan="5">Memuat riwayat...</td></tr></tbody></table></div>
+        </div>
+      </div>
+      <div id="adminAttendancePanel" data-manage-only>
+      <div class="welcome"><div><h2>Absensi Karyawan</h2><p>Kelola kehadiran harian dan rekap absensi bulanan.</p></div><div class="inline-actions" id="attendanceAdminActions"><button class="btn btn-primary" id="attendanceExport">Export Excel (.xlsx)</button></div></div><div class="content-card attendance-filters"><label>Bulan<input type="month" id="attendanceMonth"></label><label>Departemen<select id="attendanceDepartment"><option value="">Semua Departemen</option></select></label><label>Pencarian<input id="attendanceSearch" type="search" placeholder="Cari nama / NIK"></label><button class="btn btn-light" id="attendanceRefresh">Tampilkan</button></div><div class="stats-grid"><article class="stat-card"><div class="stat-label">Total Catatan</div><div class="stat-value" id="attendanceTotal">0</div></article><article class="stat-card"><div class="stat-label">Hadir</div><div class="stat-value" id="attendancePresent">0</div></article><article class="stat-card"><div class="stat-label">Izin</div><div class="stat-value" id="attendancePermit">0</div></article><article class="stat-card"><div class="stat-label">Sakit</div><div class="stat-value" id="attendanceSick">0</div></article><article class="stat-card"><div class="stat-label">Alpha</div><div class="stat-value" id="attendanceAbsent">0</div></article></div><div class="content-card"><div class="card-heading"><div><h3>Rekap Absensi Bulanan</h3><p id="attendancePeriodLabel">Pilih periode untuk menampilkan data.</p></div></div><div class="table-wrap"><table class="attendance-table"><thead><tr><th>Tanggal</th><th>NIK</th><th>Nama Karyawan</th><th>Departemen</th><th>Status</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Keterangan</th><th class="attendance-manage-col">Aksi</th></tr></thead><tbody id="attendanceRows"><tr><td colspan="9">Memuat data absensi...</td></tr></tbody></table></div></div><div class="notice" id="attendanceAccessNote">Admin/HR dapat melihat rekap absensi seluruh karyawan.</div>
+      </div>
+    </section>
     <section class="page" id="usersPage" hidden>
       <div class="welcome">
         <div><h2>Manajemen Pengguna</h2><p>Kelola akun yang dapat mengakses PeopleDesk.</p></div>
