@@ -161,7 +161,8 @@ function employeeResponse(row) {
     joinDate: row.join_date,
     status: row.status,
     createdAt: row.created_at,
-    updatedAt: row.updated_at
+    updatedAt: row.updated_at,
+    photoUrl: `/api/employees/${row.id}/photo`
   };
 }
 
@@ -451,14 +452,50 @@ async function handleApi(request, env) {
         name: profile.name || "",
         position: profile.position || "",
         division: profile.department || "",
-        employmentStatus: profile.status || ""
+        employmentStatus: profile.status || "",
+        photoUrl: `/api/public-profile-photo?token=${encodeURIComponent(token)}`
       }
     });
+  }
+
+  // FOTO PROFIL PUBLIK MELALUI TOKEN QR
+  if (path === "/api/public-profile-photo" && method === "GET") {
+    const token = String(url.searchParams.get("token") || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return new Response("Not found", { status: 404 });
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (employee_id INTEGER PRIMARY KEY, data_url TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE)`).run();
+    const photo = await env.DB.prepare(`SELECT p.data_url FROM employee_photos p JOIN employee_qr_tokens q ON q.employee_id=p.employee_id WHERE q.token_hash=? LIMIT 1`).bind(await sha256(token)).first();
+    if (!photo) return new Response("Not found", { status: 404 });
+    const match = photo.data_url.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return new Response("Not found", { status: 404 });
+    const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+    return new Response(bytes, { headers: { "Content-Type": match[1], "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" } });
   }
 
   // SEMUA ENDPOINT SETELAH INI MEMERLUKAN LOGIN
   const user = await currentUser(request, env);
   if (!user) return json({ success: false, message: "Silakan login." }, 401);
+  // FOTO KARYAWAN DISIMPAN DI D1
+  const employeePhotoMatch = path.match(/^\\/api\\/employees\\/(\\d+)\\/photo$/);
+  if (employeePhotoMatch && ["GET", "POST", "DELETE"].includes(method)) {
+    const employeeId = Number(employeePhotoMatch[1]);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (employee_id INTEGER PRIMARY KEY, data_url TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE)`).run();
+    if (method === "GET") {
+      const photo = await env.DB.prepare("SELECT data_url FROM employee_photos WHERE employee_id=?").bind(employeeId).first();
+      if (!photo) return new Response("Foto tidak ditemukan", { status: 404 });
+      const match = photo.data_url.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) return new Response("Data foto tidak valid", { status: 500 });
+      const bytes = Uint8Array.from(atob(match[2]), c => c.charCodeAt(0));
+      return new Response(bytes, { headers: { "Content-Type": match[1], "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    }
+    if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat mengubah foto karyawan." }, 403);
+    if (!(await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(employeeId).first())) return json({ success: false, message: "Data karyawan tidak ditemukan." }, 404);
+    if (method === "DELETE") { await env.DB.prepare("DELETE FROM employee_photos WHERE employee_id=?").bind(employeeId).run(); return json({ success: true, message: "Foto karyawan dihapus." }); }
+    const body = await readBody(request); const dataUrl = String(body?.dataUrl || "");
+    if (dataUrl.length > 650000 || !/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return json({ success: false, message: "Foto tidak valid atau terlalu besar. Gunakan JPG, PNG, atau WebP maksimal sekitar 450 KB." }, 400);
+    await env.DB.prepare(`INSERT INTO employee_photos (employee_id, data_url) VALUES (?, ?) ON CONFLICT(employee_id) DO UPDATE SET data_url=excluded.data_url, updated_at=CURRENT_TIMESTAMP`).bind(employeeId, dataUrl).run();
+    return json({ success: true, message: "Foto karyawan berhasil disimpan." });
+  }
+
   // MEMBUAT TAUTAN QR PROFIL KARYAWAN (ADMIN/HR)
   const qrTokenMatch = path.match(/^\/api\/employees\/(\d+)\/qr-token$/);
   if (qrTokenMatch && method === "POST") {
