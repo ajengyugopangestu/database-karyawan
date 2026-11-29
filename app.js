@@ -26,6 +26,7 @@ const fields = [
 
 let myIdCardEmployee = null;
 let myIdCardPhotoReady = false;
+let myIdCardQrToken = "";
 
 function showMyIdCardError(message) {
     $("myIdCardLoading").hidden = true;
@@ -64,6 +65,7 @@ async function loadMyIdCard() {
     $("downloadMyIdCard").disabled = true;
     const result = await apiRequest("/api/my-id-card", { method: "GET" });
     myIdCardEmployee = result.employee;
+    myIdCardQrToken = result.employee.qrToken || "";
     const e = myIdCardEmployee;
     $("myIdCardName").textContent = e.name || "—";
     $("myIdCardNik").textContent = e.nik || "—";
@@ -80,6 +82,16 @@ async function loadMyIdCard() {
     if (e.photoDataUrl) photo.src = e.photoDataUrl;
     $("myIdCardLoading").hidden = true;
     $("myIdCardPreview").hidden = false;
+    const qrBox = $("myIdCardQr");
+    qrBox.innerHTML = "";
+    if (myIdCardQrToken && typeof QRCode !== "undefined") {
+        new QRCode(qrBox, {
+            text: new URL(`/profile.html?token=${encodeURIComponent(myIdCardQrToken)}`, window.location.origin).toString(),
+            width: 150,
+            height: 150,
+            correctLevel: QRCode.CorrectLevel.H
+        });
+    }
     $("downloadMyIdCard").disabled = false;
 }
 
@@ -131,10 +143,29 @@ $("downloadMyIdCard").addEventListener("click", async () => {
         drawIdCardText(ctx, "Position", 1215, "26px Arial", "#7b8799");
         drawIdCardText(ctx, e.position, 1270, "bold 36px Arial", "#263752", 1050);
         ctx.strokeStyle = "#edf0f5"; ctx.beginPath(); ctx.moveTo(100, 1325); ctx.lineTo(1100, 1325); ctx.stroke();
-        drawIdCardText(ctx, "Division", 1400, "26px Arial", "#7b8799");
-        drawIdCardText(ctx, e.department, 1455, "bold 36px Arial", "#263752", 1050);
-        ctx.fillStyle = "#fbfcfe"; ctx.fillRect(x, 1600, w, 165);
-        drawIdCardText(ctx, "Employee Profile · PT Putranata Adi Mandiri", 1685, "24px Arial", "#9aa5b5", 1050);
+        drawIdCardText(ctx, "Division", 1320, "26px Arial", "#7b8799");
+        drawIdCardText(ctx, e.department, 1370, "bold 36px Arial", "#263752", 1050);
+        if (myIdCardQrToken && typeof QRCode !== "undefined") {
+            const qrHolder = document.createElement("div");
+            new QRCode(qrHolder, {
+                text: new URL(`/profile.html?token=${encodeURIComponent(myIdCardQrToken)}`, window.location.origin).toString(),
+                width: 180,
+                height: 180,
+                correctLevel: QRCode.CorrectLevel.H
+            });
+            const qrCanvas = qrHolder.querySelector("canvas");
+            if (qrCanvas) {
+                const qrSize = 150;
+                const qrX = (1200 - qrSize) / 2;
+                const qrY = 1430;
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
+                ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+            }
+        }
+        ctx.fillStyle = "#fbfcfe"; ctx.fillRect(x, 1635, w, 130);
+        drawIdCardText(ctx, "Scan QR Code to View Employee Profile", 1680, "22px Arial", "#7b8799", 1050);
+        drawIdCardText(ctx, "PT Putranata Adi Mandiri", 1720, "20px Arial", "#9aa5b5", 1050);
         ctx.restore();
         const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
         if (!blob) throw new Error("Gagal membuat file gambar.");
