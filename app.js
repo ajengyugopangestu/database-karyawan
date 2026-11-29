@@ -24,6 +24,88 @@ const fields = [
     "status"
 ];
 
+let myIdCardEmployee = null;
+let myIdCardQrDataUrl = null;
+
+function showMyIdCardError(message) {
+    $("myIdCardLoading").hidden = true;
+    $("myIdCardError").textContent = message;
+    $("downloadMyIdCard").disabled = true;
+}
+
+async function loadMyIdCard() {
+    $("myIdCardLoading").hidden = false;
+    $("myIdCardError").textContent = "";
+    $("myIdCardPreview").hidden = true;
+    $("downloadMyIdCard").disabled = true;
+    $("myIdCardQr").innerHTML = "";
+    const result = await apiRequest("/api/my-id-card", { method: "GET" });
+    myIdCardEmployee = result.employee;
+    const e = myIdCardEmployee;
+    $("myIdCardName").textContent = e.name || "—";
+    $("myIdCardNik").textContent = e.nik || "—";
+    $("myIdCardPosition").textContent = e.position || "—";
+    $("myIdCardDepartment").textContent = e.department || "—";
+    $("myIdCardStatus").textContent = e.status || "—";
+    $("myIdCardInitials").textContent = initials(e.name || "HR");
+    if (window.QRCode) {
+        const qr = document.createElement("div");
+        new QRCode(qr, { text: `PEOPLEDESK|EMPLOYEE|${e.nik || e.id}`, width: 112, height: 112, correctLevel: QRCode.CorrectLevel.M });
+        const qrImage = qr.querySelector("img");
+        if (qrImage) {
+            await new Promise(resolve => {
+                if (qrImage.complete) resolve();
+                else { qrImage.onload = resolve; qrImage.onerror = resolve; }
+            });
+            const canvas = document.createElement("canvas");
+            canvas.width = 112; canvas.height = 112;
+            const ctx = canvas.getContext("2d");
+            if (qrImage.naturalWidth) ctx.drawImage(qrImage, 0, 0, 112, 112);
+            else { const qrCanvas = qr.querySelector("canvas"); if (qrCanvas) ctx.drawImage(qrCanvas,0,0,112,112); }
+            myIdCardQrDataUrl = canvas.toDataURL("image/png");
+            const img = document.createElement("img");
+            img.alt = "QR ID karyawan"; img.src = myIdCardQrDataUrl;
+            $("myIdCardQr").appendChild(img);
+        }
+    }
+    $("myIdCardLoading").hidden = true;
+    $("myIdCardPreview").hidden = false;
+    $("downloadMyIdCard").disabled = false;
+}
+
+$("downloadMyIdCard").addEventListener("click", async () => {
+    if (!myIdCardEmployee || !currentUser) return;
+    const e = myIdCardEmployee;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1012; canvas.height = 638;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,1012,638);
+    ctx.fillStyle = "#172b4d"; ctx.fillRect(0,0,1012,132);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px Arial"; ctx.fillText("PT PUTRANATA ADI MANDIRI",48,65);
+    ctx.fillStyle = "#dbe6ff"; ctx.font = "22px Arial"; ctx.fillText("EMPLOYEE IDENTITY CARD",48,101);
+    ctx.fillStyle = "#edf2ff"; ctx.fillRect(48,175,180,180);
+    ctx.fillStyle = "#3569e8"; ctx.font = "bold 68px Arial"; ctx.textAlign = "center";
+    ctx.fillText(initials(e.name || "HR"),138,287); ctx.textAlign = "left";
+    const rows = [["NIK",e.nik],["JABATAN",e.position],["DEPARTEMEN",e.department],["STATUS",e.status]];
+    ctx.fillStyle = "#172b4d"; ctx.font = "bold 36px Arial"; ctx.fillText(e.name || "Karyawan",270,210);
+    rows.forEach((row,i) => {
+        const y = 270 + i*66;
+        ctx.fillStyle = "#7b8799"; ctx.font = "bold 18px Arial"; ctx.fillText(row[0],270,y);
+        ctx.fillStyle = "#263751"; ctx.font = "26px Arial"; ctx.fillText(String(row[1] || "—"),430,y);
+    });
+    if (myIdCardQrDataUrl) {
+        const qr = new Image(); qr.src = myIdCardQrDataUrl;
+        await new Promise(resolve => { qr.onload = resolve; qr.onerror = resolve; });
+        if (qr.complete && qr.naturalWidth) ctx.drawImage(qr,830,400,130,130);
+    }
+    ctx.fillStyle = "#3569e8"; ctx.fillRect(0,590,1012,48);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 17px Arial"; ctx.fillText("KARTU IDENTITAS KARYAWAN",48,621);
+    const link = document.createElement("a");
+    link.download = `ID-Card-${String(e.nik || e.id).replace(/[^a-zA-Z0-9_-]/g,"")}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+});
+
 // ======================================
 // API CLOUDFLARE WORKER + D1
 // ======================================
@@ -297,6 +379,7 @@ function showPage(page) {
         attendance: "Absensi",
         leave: "Pengajuan Cuti",
         profile: "Profil Saya",
+        idcard: "ID Card Saya",
         settings: "Pengaturan"
     })[page] || "Dashboard";
 
@@ -304,6 +387,7 @@ function showPage(page) {
 
     if (page === "employees") renderEmployees();
     if (page === "users") loadUsers().catch(error => showToast(error.message || "Gagal memuat akun pengguna."));
+    if (page === "idcard") loadMyIdCard().catch(error => showMyIdCardError(error.message || "Gagal memuat ID Card."));
 
     window.scrollTo({
         top: 0,
