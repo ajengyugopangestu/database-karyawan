@@ -577,6 +577,24 @@ async function handleApi(request, env) {
     const employeeId = Number(employeePhotoMatch[1]);
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (employee_id INTEGER PRIMARY KEY, data_url TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE)`).run();
     if (method === "GET") {
+      // User hanya boleh melihat foto miliknya sendiri. Admin/HR dapat melihat semua foto.
+      if (!canManage(user)) {
+        const ownRows = await env.DB.prepare(
+          "SELECT id, name FROM employees"
+        ).all();
+        const normalizeName = value => String(value || "")
+          .normalize("NFKC")
+          .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
+          .replace(/\\s+/g, " ")
+          .trim()
+          .toLocaleLowerCase("id-ID");
+        const matches = ownRows.results.filter(row =>
+          normalizeName(row.name) === normalizeName(user.full_name)
+        );
+        if (matches.length !== 1 || Number(matches[0].id) !== employeeId) {
+          return json({ success: false, message: "Anda tidak memiliki akses ke foto karyawan ini." }, 403);
+        }
+      }
       const photo = await env.DB.prepare("SELECT data_url FROM employee_photos WHERE employee_id=?").bind(employeeId).first();
       if (!photo) return new Response("Foto tidak ditemukan", { status: 404 });
       const match = photo.data_url.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
@@ -847,9 +865,23 @@ async function handleApi(request, env) {
       "SELECT * FROM employees ORDER BY id DESC"
     ).all();
 
+    // Admin/HR memerlukan data lengkap untuk pengelolaan. User hanya menerima
+    // informasi direktori yang diperlukan dan tidak menerima data pribadi sensitif.
+    const directoryResponse = row => ({
+      id: String(row.id),
+      nik: row.nik,
+      name: row.name,
+      department: row.department,
+      position: row.position,
+      joinDate: row.join_date,
+      status: row.status
+    });
+
     return json({
       success: true,
-      employees: result.results.map(employeeResponse)
+      employees: canManage(user)
+        ? result.results.map(employeeResponse)
+        : result.results.map(directoryResponse)
     });
   }
 
