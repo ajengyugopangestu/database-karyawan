@@ -31,6 +31,7 @@
     <div class="nav-label">MENU UTAMA</div>
     <button class="nav-item active" data-page="dashboard" data-manage-only><span>▦</span> Dashboard</button>
     <button class="nav-item" data-page="users" data-admin-only><span>♙</span> Manajemen Pengguna</button>
+    <button class="nav-item" data-page="audit" data-admin-only><span>◷</span> Audit Log Aktivitas</button>
     <button class="nav-item" data-page="employees"><span>♙</span> Daftar Karyawan</button>
     <button class="nav-item" data-page="departments" data-manage-only><span>▦</span> Departemen & Jabatan</button>
     <button class="nav-item" data-page="calendar" data-manage-only><span>▣</span> Kalender & Ulang Tahun</button>
@@ -185,6 +186,12 @@
       </div>
       <div class="notice"><strong>Keamanan akun:</strong> Password minimal 6 karakter dan disimpan dalam bentuk hash. Menonaktifkan akun akan mencabut sesi login pengguna tersebut. Menghapus akun tidak menghapus data karyawan maupun riwayat absensi.</div>
     </section>
+
+    <section class="page" id="auditPage">
+      <div class="welcome"><div><h2>Audit Log Aktivitas</h2><p>Riwayat aktivitas pengguna dan perubahan data di PeopleDesk.</p></div><button class="btn btn-light" id="auditRefresh">↻ Muat Ulang</button></div>
+      <div class="content-card audit-card"><div class="audit-toolbar"><input id="auditSearch" type="search" placeholder="Cari nama, username, aktivitas..."><select id="auditLimit"><option value="50">50 aktivitas</option><option value="100" selected>100 aktivitas</option><option value="200">200 aktivitas</option></select><button class="btn btn-primary" id="auditApply">Tampilkan</button></div><div class="table-wrap"><table class="audit-table"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Role</th><th>Aktivitas</th><th>Deskripsi</th><th>Endpoint</th><th>IP Address</th></tr></thead><tbody id="auditRows"><tr><td colspan="7">Memuat riwayat aktivitas...</td></tr></tbody></table></div><div class="audit-foot" id="auditCount">—</div></div>
+      <div class="notice">Audit Log mencatat login/logout dan aksi perubahan data yang berhasil. Riwayat ini hanya dapat dilihat oleh Admin.</div>
+    </section>
     <footer class="app-footer">Database Karyawan <span>•</span> Aplikasi pengelolaan data karyawan lokal</footer>
   </main>
 
@@ -307,5 +314,6 @@
  <script src="modules.js"></script>
  <script src="attendance.js"></script>
  <script src="leave.js"></script>
+ <script src="audit.js"></script>
 </body>
 </html>
