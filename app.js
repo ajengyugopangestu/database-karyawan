@@ -1012,8 +1012,8 @@ async function generateEmployeeQRCode() {
 
         new QRCode(qrContainer, {
             text: profileUrl,
-            width: 240,
-            height: 240,
+            width: 400,
+            height: 400,
             // High error correction helps keep the QR readable with a centered logo.
             correctLevel: QRCode.CorrectLevel.H
         });
@@ -1035,8 +1035,8 @@ async function generateEmployeeQRCode() {
                 const ctx = qrCanvas.getContext("2d");
                 if (!ctx) throw new Error("Canvas QR tidak dapat diakses.");
 
-                const logoSize = 44;
-                const padding = 8;
+                const logoSize = 32;
+                const padding = 6;
                 const centerX = qrCanvas.width / 2;
                 const centerY = qrCanvas.height / 2;
                 const boxSize = logoSize + padding * 2;
