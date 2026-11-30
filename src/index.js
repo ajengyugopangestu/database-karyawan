@@ -868,7 +868,7 @@ async function handleApi(request, env) {
     if (!/^\d{4}$/.test(year)) return json({ success:false, message:"Tahun tidak valid." },400);
     let employee = null;
     if (!canManage(user)) {
-      const employeeRows = await env.DB.prepare("SELECT id, name, join_date, nik, department FROM employees").all();
+      const employeeRows = await env.DB.prepare("SELECT id, name, join_date AS joinDate, nik, department FROM employees").all();
       const matches = employeeRows.results.filter(row =>
         normalizeEmployeeName(row.name) === normalizeEmployeeName(user.full_name)
       );
