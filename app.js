@@ -453,6 +453,7 @@ function showPage(page) {
         users: "Manajemen Pengguna",
         audit: "Audit Log Aktivitas",
         kpi: "KPI Karyawan",
+        organization: "Struktur Organisasi",
         attendance: "Absensi",
         leave: "Pengajuan Cuti",
         profile: "Profil Saya",
@@ -466,6 +467,7 @@ function showPage(page) {
     if (page === "users") loadUsers().catch(error => showToast(error.message || "Gagal memuat akun pengguna."));
     if (page === "audit") loadAuditLogs().catch(error => showToast(error.message || "Gagal memuat Audit Log."));
     if (page === "kpi" && currentUser?.role === "admin") loadKpiPage().catch(error => showToast(error.message || "Gagal memuat KPI."));
+    if (page === "organization") loadOrganizationPage().catch(error => showToast(error.message || "Gagal memuat struktur organisasi."));
     if (page === "idcard") loadMyIdCard().catch(error => showMyIdCardError(error.message || "Gagal memuat ID Card."));
 
     window.scrollTo({
