@@ -32,6 +32,7 @@
     <button class="nav-item active" data-page="dashboard" data-manage-only><span>▦</span> Dashboard</button>
     <button class="nav-item" data-page="users" data-admin-only><span>♙</span> Manajemen Pengguna</button>
     <button class="nav-item" data-page="audit" data-admin-only><span>◷</span> Audit Log Aktivitas</button>
+    <button class="nav-item" data-page="kpi" data-admin-only><span>▥</span> KPI Karyawan</button>
     <button class="nav-item" data-page="employees"><span>♙</span> Daftar Karyawan</button>
     <button class="nav-item" data-page="departments" data-manage-only><span>▦</span> Departemen & Jabatan</button>
     <button class="nav-item" data-page="calendar" data-manage-only><span>▣</span> Kalender & Ulang Tahun</button>
@@ -75,6 +76,47 @@
       <div class="notice"><strong>Database online:</strong> Data karyawan tersimpan pada Cloudflare D1 dan dapat diakses setelah login dari perangkat yang memiliki koneksi internet.</div>
     </section>
 
+    <section class="page" id="kpiPage" data-admin-only>
+      <div class="welcome"><div><h2>Key Performance Indicator</h2><p>Kelola target dan evaluasi kinerja setiap karyawan per bulan.</p></div><button class="btn btn-light" id="kpiExportBtn" type="button">⇩ Export Excel</button></div>
+      <div class="toolbar kpi-toolbar">
+        <label>Periode Penilaian<input type="month" id="kpiPeriod"></label>
+        <label>Karyawan<select id="kpiEmployee"><option value="">Pilih karyawan</option></select></label>
+      </div>
+      <div class="stats-grid kpi-stats">
+        <article class="stat-card"><div class="stat-label">Karyawan Dinilai</div><div class="stat-value" id="kpiEvaluatedCount">0</div><div class="stat-foot">Pada periode terpilih</div></article>
+        <article class="stat-card"><div class="stat-label">Rata-rata Nilai KPI</div><div class="stat-value" id="kpiAverageScore">—</div><div class="stat-foot">Karyawan dengan penilaian lengkap</div></article>
+        <article class="stat-card"><div class="stat-label">Indikator Aktif</div><div class="stat-value" id="kpiIndicatorCount">0</div><div class="stat-foot">Digunakan dalam penilaian</div></article>
+      </div>
+      <div class="content-card">
+        <div class="card-heading"><div><h3>Input Penilaian Karyawan</h3><p>Masukkan realisasi setiap indikator. Penilaian disimpan per karyawan dan periode.</p></div></div>
+        <form id="kpiEvaluationForm" class="kpi-evaluation-form">
+          <div id="kpiIndicatorInputs" class="kpi-indicator-inputs"><div class="empty-state">Memuat indikator KPI...</div></div>
+          <div id="kpiEvaluationMessage" class="form-error" role="status"></div>
+          <div class="kpi-form-actions"><span class="settings-note">Nilai capaian dihitung otomatis dan bobot mengikuti master indikator.</span><button class="btn btn-primary" id="kpiSaveEvaluation" type="submit">Simpan Penilaian</button></div>
+        </form>
+      </div>
+      <div class="content-card">
+        <div class="card-heading"><div><h3>Rekapitulasi KPI</h3><p>Hasil penilaian seluruh karyawan pada periode terpilih.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Nama Karyawan</th><th>Departemen</th><th>Indikator Dinilai</th><th>Nilai KPI</th><th>Kategori</th><th>Aksi</th></tr></thead><tbody id="kpiResultsTable"><tr><td colspan="6">Pilih periode untuk memuat hasil KPI.</td></tr></tbody></table></div>
+      </div>
+      <div class="content-card">
+        <div class="card-heading"><div><h3>Master Indikator KPI</h3><p>Buat indikator, tentukan target, bobot, dan arah penilaian. Total bobot sebaiknya 100%.</p></div></div>
+        <form id="kpiIndicatorForm" class="kpi-indicator-form">
+          <input type="hidden" id="kpiIndicatorId">
+          <label>Nama Indikator<input id="kpiIndicatorName" maxlength="100" required placeholder="Contoh: Penyelesaian pekerjaan"></label>
+          <label>Deskripsi<input id="kpiIndicatorDescription" maxlength="500" placeholder="Keterangan indikator (opsional)"></label>
+          <label>Satuan<input id="kpiIndicatorUnit" maxlength="30" placeholder="%, unit, hari, dll."></label>
+          <label>Target<input id="kpiIndicatorTarget" type="number" min="0.0001" step="any" required placeholder="Contoh: 100"></label>
+          <label>Bobot (%)<input id="kpiIndicatorWeight" type="number" min="0.01" max="100" step="0.01" required placeholder="Contoh: 30"></label>
+          <label>Arah Penilaian<select id="kpiIndicatorDirection"><option value="higher">Semakin tinggi semakin baik</option><option value="lower">Semakin rendah semakin baik</option></select></label>
+          <label class="kpi-active-toggle"><input id="kpiIndicatorActive" type="checkbox" checked> Indikator aktif</label>
+          <div class="kpi-form-actions"><button class="btn btn-light" id="kpiCancelIndicator" type="button" hidden>Batal Edit</button><button class="btn btn-primary" id="kpiSaveIndicator" type="submit">Tambah Indikator</button></div>
+          <div id="kpiIndicatorMessage" class="form-error" role="status"></div>
+        </form>
+        <div class="table-wrap"><table><thead><tr><th>Indikator</th><th>Target</th><th>Bobot</th><th>Arah Penilaian</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="kpiIndicatorsTable"><tr><td colspan="6">Belum ada indikator KPI.</td></tr></tbody></table></div>
+      </div>
+      <div class="notice">Rumus nilai indikator: (Realisasi ÷ Target) × 100 untuk indikator semakin tinggi semakin baik, atau (Target ÷ Realisasi) × 100 untuk indikator semakin rendah semakin baik. Nilai indikator dibatasi maksimal 120; nilai akhir merupakan rata-rata berbobot.</div>
+    </section>
     <section class="page" id="employeesPage">
       <div class="toolbar">
         <div class="search-wrap"><span>⌕</span><input id="searchInput" type="search" placeholder="Cari nama atau ID Employee..."></div>
@@ -314,6 +356,7 @@
  <script src="modules.js"></script>
  <script src="attendance.js"></script>
  <script src="leave.js"></script>
+ <script src="kpi.js"></script>
  <script src="audit.js"></script>
 </body>
 </html>
