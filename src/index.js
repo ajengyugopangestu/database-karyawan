@@ -1347,7 +1347,7 @@ async function handleApi(request, env) {
     if (user.role !== "admin") return json({ success:false, message:"Hanya Admin yang dapat mengakses KPI." },403);
     await ensureKpiTables(env);
     const period = String(url.searchParams.get("period") || jakartaDateTime().date.slice(0,7));
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period)) return json({success:false,message:"Periode KPI harus berformat YYYY-MM."},400);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return json({success:false,message:"Periode KPI harus berformat YYYY-MM."},400);
     const [employeeRows, indicatorRows, evaluationRows] = await Promise.all([
       env.DB.prepare("SELECT id, nik, name, department, position FROM employees ORDER BY name COLLATE NOCASE").all(),
       env.DB.prepare("SELECT id, name, description, unit, target, weight, direction, is_active AS isActive FROM kpi_indicators ORDER BY is_active DESC, name COLLATE NOCASE").all(),
@@ -1381,7 +1381,7 @@ async function handleApi(request, env) {
     return json({success:true,message:"Indikator KPI berhasil ditambahkan."},201);
   }
 
-  const kpiIndicatorMatch=path.match(/^\\/api\\/kpi\\/indicators\\/(\\d+)$/);
+  const kpiIndicatorMatch=path.match(/^\/api\/kpi\/indicators\/(\d+)$/);
   if (kpiIndicatorMatch && method === "PUT") {
     if (user.role !== "admin") return json({success:false,message:"Hanya Admin yang dapat mengelola indikator KPI."},403);
     await ensureKpiTables(env);
@@ -1405,7 +1405,7 @@ async function handleApi(request, env) {
     const body=await readBody(request);
     const employeeId=Number(body?.employeeId), period=String(body?.period||"");
     const items=Array.isArray(body?.items)?body.items:[];
-    if(!Number.isInteger(employeeId)||employeeId<1||!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period)||!items.length||items.length>100)
+    if(!Number.isInteger(employeeId)||employeeId<1||!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)||!items.length||items.length>100)
       return json({success:false,message:"Karyawan, periode, atau daftar penilaian tidak valid."},400);
     const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(employeeId).first();
     if(!employee)return json({success:false,message:"Data karyawan tidak ditemukan."},404);
