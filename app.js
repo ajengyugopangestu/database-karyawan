@@ -201,8 +201,14 @@ async function apiRequest(path, options = {}) {
 }
 
 async function loadEmployees() {
-    const result = await apiRequest("/api/employees", { method: "GET" });
-    employees = Array.isArray(result.employees) ? result.employees : [];
+    if (currentUser?.role === "user") {
+        // Akun User hanya mengambil profil miliknya sendiri dari endpoint terautentikasi.
+        const result = await apiRequest("/api/my-employee", { method: "GET" });
+        employees = result.employee ? [result.employee] : [];
+    } else {
+        const result = await apiRequest("/api/employees", { method: "GET" });
+        employees = Array.isArray(result.employees) ? result.employees : [];
+    }
     refresh();
 }
 
@@ -461,7 +467,19 @@ function showPage(page) {
 
     $("sidebar").classList.remove("open");
 
-    if (page === "employees") renderEmployees();
+    if (page === "employees") {
+        if (currentUser?.role === "user") {
+            const ownEmployee = employees[0];
+            if (ownEmployee) {
+                $("pageTitle").textContent = "Karyawan Saya";
+                openDetail(ownEmployee);
+            } else {
+                showToast("Data karyawan belum terhubung dengan akun Anda. Hubungi Admin/HR.");
+            }
+        } else {
+            renderEmployees();
+        }
+    }
     if (page === "users") loadUsers().catch(error => showToast(error.message || "Gagal memuat akun pengguna."));
     if (page === "audit") loadAuditLogs().catch(error => showToast(error.message || "Gagal memuat Audit Log."));
     if (page === "idcard") loadMyIdCard().catch(error => showMyIdCardError(error.message || "Gagal memuat ID Card."));
