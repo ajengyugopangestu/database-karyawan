@@ -617,3 +617,34 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .my-id-card-qr small{font-size:10px;color:#8793a6;text-align:center}
 
 .audit-card{margin-bottom:12px}.audit-toolbar{display:flex;gap:10px;padding:16px;align-items:center}.audit-toolbar input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px}.audit-toolbar select{border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--text);background:#fff;font-size:12px}.audit-table{min-width:950px}.audit-table td{vertical-align:top}.audit-table td:nth-child(1){white-space:nowrap}.audit-role{display:inline-block;padding:4px 7px;border-radius:20px;background:#edf2ff;color:#4267bb;font-size:10px;font-weight:700}.audit-foot{padding:12px 16px;color:var(--muted);font-size:11px;border-top:1px solid var(--line)}@media(max-width:700px){.audit-toolbar{flex-wrap:wrap}.audit-toolbar input{flex-basis:100%}.audit-toolbar select,.audit-toolbar button{flex:1}}
+
+
+/* KPI MANAGEMENT */
+.kpi-toolbar{align-items:end;flex-wrap:wrap}
+.kpi-toolbar label{display:flex;flex-direction:column;gap:7px;min-width:210px;color:var(--muted);font-size:12px;font-weight:600}
+.kpi-toolbar input,.kpi-toolbar select,.kpi-indicator-form input,.kpi-indicator-form select,.kpi-entry-fields input{min-height:42px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#fff;color:var(--text);font:inherit;outline:none}
+.kpi-toolbar input:focus,.kpi-toolbar select:focus,.kpi-indicator-form input:focus,.kpi-indicator-form select:focus,.kpi-entry-fields input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(53,105,232,.1)}
+.kpi-stats{margin:18px 0}
+.kpi-evaluation-form{padding:0 22px 22px}
+.kpi-indicator-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.kpi-indicator-entry{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;min-width:0}
+.kpi-entry-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.kpi-entry-heading strong{display:block;color:var(--navy);font-size:14px}
+.kpi-entry-heading small,.kpi-sub{display:block;color:var(--muted);font-size:11px;margin-top:5px;line-height:1.5}
+.kpi-entry-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi-entry-fields label,.kpi-indicator-form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12px;font-weight:600;min-width:0}
+.kpi-entry-fields input{width:100%;min-width:0}
+.kpi-saved-tag{white-space:nowrap;border-radius:20px;background:#eaf7ef;color:#23834b;padding:5px 9px;font-size:10px;font-weight:700}
+.kpi-form-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
+.kpi-form-actions .settings-note{max-width:620px}
+.kpi-indicator-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0 22px 22px;align-items:end}
+.kpi-indicator-form .kpi-form-actions,.kpi-indicator-form .form-error{grid-column:1/-1}
+.kpi-active-toggle{display:flex!important;flex-direction:row!important;align-items:center;gap:9px!important;min-height:42px}
+.kpi-active-toggle input{min-height:0;accent-color:var(--blue)}
+.kpi-status{display:inline-flex;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;background:#eef2f8;color:#53627a}
+.kpi-status.complete{background:#eaf7ef;color:#23834b}
+.kpi-status.incomplete{background:#fff4df;color:#9a6810}
+.kpi-status.inactive{background:#f1f2f5;color:#7a8495}
+.kpi-message-success{color:#23834b!important}
+.kpi-results-table strong small{color:var(--muted);font-weight:400}
+@media(max-width:760px){.kpi-indicator-inputs,.kpi-indicator-form{grid-template-columns:1fr}.kpi-entry-fields{grid-template-columns:1fr}.kpi-indicator-form .kpi-form-actions,.kpi-indicator-form .form-error{grid-column:auto}.kpi-evaluation-form,.kpi-indicator-form{padding-left:14px;padding-right:14px}.kpi-toolbar label{width:100%}}
