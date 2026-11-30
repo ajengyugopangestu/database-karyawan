@@ -31,12 +31,11 @@ const COLUMN_MAP = {
 function normalizeEmployeeName(value) {
   return String(value || "")
     .normalize("NFKC")
-    .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .toLocaleLowerCase("id-ID");
 }
-
 function json(data, status = 200, headers = {}) {
   return Response.json(data, {
     status,
@@ -567,14 +566,10 @@ async function handleApi(request, env) {
   if (path === "/api/my-employee" && method === "GET") {
     const user = await currentUser(request, env);
     if (!user) return json({ success: false, message: "Silakan login." }, 401);
-    const normalizeName = value => String(value || "")
-      .normalize("NFKC")
-      .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
-      .replace(/\\s+/g, " ")
-      .trim()
-      .toLocaleLowerCase("id-ID");
     const rows = await env.DB.prepare("SELECT * FROM employees").all();
-    const matches = rows.results.filter(row => normalizeName(row.name) === normalizeName(user.full_name));
+    const matches = rows.results.filter(row =>
+      normalizeEmployeeName(row.name) === normalizeEmployeeName(user.full_name)
+    );
     if (!matches.length) return json({ success: false, message: "Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR." }, 404);
     if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu data karyawan. Hubungi Admin/HR." }, 409);
     return json({ success: true, employee: employeeResponse(matches[0]) });
