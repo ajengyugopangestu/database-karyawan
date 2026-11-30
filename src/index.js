@@ -28,6 +28,15 @@ const COLUMN_MAP = {
   status: "status"
 };
 
+function normalizeEmployeeName(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .replace(/[\\u00A0\\u2000-\\u200B\\u202F\\u205F\\u3000]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("id-ID");
+}
+
 function json(data, status = 200, headers = {}) {
   return Response.json(data, {
     status,
@@ -812,10 +821,13 @@ async function handleApi(request, env) {
     if (!/^\d{4}$/.test(year)) return json({ success:false, message:"Tahun tidak valid." },400);
     let employee = null;
     if (!canManage(user)) {
-      const matches = await env.DB.prepare("SELECT id, name, join_date, nik, department FROM employees WHERE LOWER(TRIM(name))=LOWER(TRIM(?)) LIMIT 2").bind(user.full_name || "").all();
-      if (!matches.results.length) return json({success:false,message:"Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR."},404);
-      if (matches.results.length > 1) return json({success:false,message:"Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR."},409);
-      employee = matches.results[0];
+      const employeeRows = await env.DB.prepare("SELECT id, name, join_date, nik, department FROM employees").all();
+      const matches = employeeRows.results.filter(row =>
+        normalizeEmployeeName(row.name) === normalizeEmployeeName(user.full_name)
+      );
+      if (!matches.length) return json({success:false,message:"Nama pada akun pengguna belum cocok dengan Nama Karyawan di Data Karyawan. Admin perlu menyamakan kedua nama tersebut."},404);
+      if (matches.length > 1) return json({success:false,message:"Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk pemeriksaan data."},409);
+      employee = matches[0];
     }
     const rows = canManage(user)
       ? await env.DB.prepare("SELECT l.*,e.name,e.nik,e.department,e.join_date AS joinDate FROM leave_requests l JOIN employees e ON e.id=l.employee_id WHERE substr(l.start_date,1,4)=? ORDER BY l.created_at DESC").bind(year).all()
@@ -848,9 +860,12 @@ async function handleApi(request, env) {
     let employee;
     if(canManage(user) && body?.employeeId) employee=await env.DB.prepare("SELECT id,name,join_date FROM employees WHERE id=?").bind(Number(body.employeeId)).first();
     else {
-      const matches=await env.DB.prepare("SELECT id,name,join_date FROM employees WHERE LOWER(TRIM(name))=LOWER(TRIM(?)) LIMIT 2").bind(user.full_name||"").all();
-      if(matches.results.length>1)return json({success:false,message:"Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR."},409);
-      employee=matches.results[0];
+      const employeeRows=await env.DB.prepare("SELECT id,name,join_date FROM employees").all();
+      const matches=employeeRows.results.filter(row =>
+        normalizeEmployeeName(row.name) === normalizeEmployeeName(user.full_name)
+      );
+      if(matches.length>1)return json({success:false,message:"Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk pemeriksaan data."},409);
+      employee=matches[0];
     }
     if(!employee)return json({success:false,message:"Data karyawan tidak ditemukan atau akun belum terhubung."},404);
     const join=employee.join_date;
