@@ -36,6 +36,41 @@ function normalizeEmployeeName(value) {
     .trim()
     .toLocaleLowerCase("id-ID");
 }
+
+// Membaca tanggal masuk dari format date input (YYYY-MM-DD), timestamp ISO,
+// atau format lokal DD/MM/YYYY dan DD-MM-YYYY.
+function parseEmploymentDate(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+
+  let year, month, day;
+  let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T\s])/);
+  if (match) {
+    year = Number(match[1]);
+    month = Number(match[2]);
+    day = Number(match[3]);
+  } else {
+    match = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (!match) return null;
+    day = Number(match[1]);
+    month = Number(match[2]);
+    year = Number(match[3]);
+  }
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day) return null;
+  return date;
+}
+
+function hasCompletedOneYear(joinDate, referenceDate) {
+  const joined = parseEmploymentDate(joinDate);
+  if (!joined || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return false;
+  const anniversary = new Date(joined.getTime());
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
+  return referenceDate.getTime() > anniversary.getTime();
+}
 function json(data, status = 200, headers = {}) {
   return Response.json(data, {
     status,
@@ -849,7 +884,7 @@ async function handleApi(request, env) {
       ? await env.DB.prepare("SELECT id,name,nik,department,join_date AS joinDate FROM employees ORDER BY name").all()
       : {results:[employee]};
     const balances = people.results.map(person => {
-      const eligible = Boolean(person.joinDate && new Date(year+"-12-31T00:00:00Z") > new Date(new Date(person.joinDate+"T00:00:00Z").setUTCFullYear(new Date(person.joinDate+"T00:00:00Z").getUTCFullYear()+1)));
+      const eligible = hasCompletedOneYear(person.joinDate, new Date(year+"-12-31T00:00:00Z"));
       const personRows = all.filter(x=>Number(x.employee_id)===Number(person.id));
       const approved = personRows.filter(x=>x.status==="approved").reduce((n,x)=>n+Number(x.days),0);
       const pending = personRows.filter(x=>x.status==="pending").reduce((n,x)=>n+Number(x.days),0);
@@ -880,11 +915,9 @@ async function handleApi(request, env) {
       employee=matches[0];
     }
     if(!employee)return json({success:false,message:"Data karyawan tidak ditemukan atau akun belum terhubung."},404);
-    const join=employee.join_date;
-    const anniversary=join?new Date(join+"T00:00:00Z"):null;
-    if(!anniversary)return json({success:false,message:"Tanggal masuk karyawan belum diisi. Hubungi Admin/HR."},400);
-    anniversary.setUTCFullYear(anniversary.getUTCFullYear()+1);
-    if(!(new Date(start+"T00:00:00Z")>anniversary))return json({success:false,message:"Hak cuti tahunan 12 hari berlaku setelah masa kerja lebih dari 1 tahun pada tanggal mulai cuti."},403);
+    const joined=parseEmploymentDate(employee.join_date);
+    if(!joined)return json({success:false,message:"Tanggal masuk karyawan belum diisi atau formatnya tidak valid. Periksa kolom Tanggal Masuk pada data karyawan."},400);
+    if(!hasCompletedOneYear(employee.join_date,new Date(start+"T00:00:00Z")))return json({success:false,message:"Hak cuti tahunan 12 hari berlaku setelah masa kerja lebih dari 1 tahun pada tanggal mulai cuti."},403);
     const countDays=(a,b)=>{let n=0;for(let d=new Date(a+"T00:00:00Z"),last=new Date(b+"T00:00:00Z");d<=last;d.setUTCDate(d.getUTCDate()+1)){const day=d.getUTCDay();if(day!==0&&day!==6)n++;}return n;};
     const days=countDays(start,end);
     if(days<1)return json({success:false,message:"Rentang cuti tidak memiliki hari kerja (Senin–Jumat)."},400);
