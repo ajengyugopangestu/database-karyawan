@@ -33,6 +33,7 @@
     <button class="nav-item" data-page="users" data-admin-only><span>♙</span> Manajemen Pengguna</button>
     <button class="nav-item" data-page="audit" data-admin-only><span>◷</span> Audit Log Aktivitas</button>
     <button class="nav-item" data-page="kpi" data-admin-only><span>▥</span> KPI Karyawan</button>
+    <button class="nav-item" data-page="organization"><span>⌘</span> Struktur Organisasi</button>
     <button class="nav-item" data-page="employees"><span>♙</span> Daftar Karyawan</button>
     <button class="nav-item" data-page="departments" data-manage-only><span>▦</span> Departemen & Jabatan</button>
     <button class="nav-item" data-page="calendar" data-manage-only><span>▣</span> Kalender & Ulang Tahun</button>
@@ -116,6 +117,31 @@
         <div class="table-wrap"><table><thead><tr><th>Indikator</th><th>Target</th><th>Bobot</th><th>Arah Penilaian</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="kpiIndicatorsTable"><tr><td colspan="6">Belum ada indikator KPI.</td></tr></tbody></table></div>
       </div>
       <div class="notice">Rumus nilai indikator: (Realisasi ÷ Target) × 100 untuk indikator semakin tinggi semakin baik, atau (Target ÷ Realisasi) × 100 untuk indikator semakin rendah semakin baik. Nilai indikator dibatasi maksimal 120; nilai akhir merupakan rata-rata berbobot.</div>
+    </section>
+    <section class="page" id="organizationPage">
+      <div class="welcome">
+        <div><h2>Struktur Organisasi Perusahaan</h2><p>Visualisasi susunan organisasi, departemen, jabatan, dan garis pelaporan karyawan.</p></div>
+        <button class="btn btn-light" id="organizationRefresh" type="button">↻ Muat Ulang</button>
+      </div>
+      <div class="stats-grid organization-stats">
+        <article class="stat-card"><div class="stat-label">Total Karyawan</div><div class="stat-value" id="orgTotalEmployees">0</div><div class="stat-foot">Data karyawan terdaftar</div></article>
+        <article class="stat-card"><div class="stat-label">Pimpinan / Atasan</div><div class="stat-value" id="orgManagerCount">0</div><div class="stat-foot">Memiliki bawahan langsung</div></article>
+        <article class="stat-card"><div class="stat-label">Belum Ditentukan Atasannya</div><div class="stat-value" id="orgUnassignedCount">0</div><div class="stat-foot">Termasuk posisi pimpinan tertinggi</div></article>
+      </div>
+      <div class="content-card organization-admin-tools" data-manage-only>
+        <div class="card-heading"><div><h3>Atur Garis Pelaporan</h3><p>Pilih karyawan dan tentukan kepada siapa karyawan tersebut melapor. Data ini terpisah dari biodata karyawan.</p></div></div>
+        <form id="organizationForm" class="organization-form">
+          <label>Karyawan<select id="orgEmployee" required><option value="">Pilih karyawan</option></select></label>
+          <label>Atasan Langsung<select id="orgManager"><option value="">Tidak ada / Pimpinan tertinggi</option></select></label>
+          <div class="organization-form-actions"><button class="btn btn-primary" id="orgSaveButton" type="submit">Simpan Struktur</button></div>
+          <div id="orgMessage" class="form-error" role="status"></div>
+        </form>
+      </div>
+      <div class="content-card">
+        <div class="card-heading"><div><h3>Bagan Organisasi</h3><p>Bagan disusun berdasarkan hubungan atasan dan bawahan yang ditetapkan Admin/HR.</p></div></div>
+        <div id="organizationTree" class="organization-tree"><div class="empty-state">Memuat struktur organisasi...</div></div>
+      </div>
+      <div class="notice">Catatan: karyawan yang belum memiliki atasan langsung akan ditampilkan pada kelompok “Belum ditentukan / Pimpinan tertinggi”. Tetapkan hubungan pelaporan melalui formulir di atas untuk membentuk bagan organisasi.</div>
     </section>
     <section class="page" id="employeesPage">
       <div class="toolbar">
@@ -357,6 +383,7 @@
  <script src="attendance.js"></script>
  <script src="leave.js"></script>
  <script src="kpi.js"></script>
+ <script src="organization.js"></script>
  <script src="audit.js"></script>
 </body>
 </html>
