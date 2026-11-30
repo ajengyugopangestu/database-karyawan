@@ -1367,7 +1367,7 @@ async function handleApi(request, env) {
     return json({success:true,employees:rows.results.map(row=>({...row,id:String(row.id),managerId:row.managerId===null?null:String(row.managerId)}))});
   }
 
-  const organizationMatch=path.match(/^\\/api\\/organization\\/(\\d+)$/);
+  const organizationMatch=path.match(/^\/api\/organization\/(\d+)$/);
   if (organizationMatch && method === "PUT") {
     if (!canManage(user)) return json({success:false,message:"Hanya Admin/HR yang dapat mengubah struktur organisasi."},403);
     await ensureOrganizationTable(env);
