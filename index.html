@@ -115,7 +115,7 @@
       <div id="leaveBalanceCards" class="leave-balance-grid"><article class="stat-card"><div class="stat-label">Kuota Tahunan</div><div class="stat-value">—</div></article></div>
       <div class="content-card leave-entry"><div class="card-heading"><div><h3>Buat Pengajuan Cuti</h3><p>Hak cuti tahunan 12 hari diberikan setelah masa kerja lebih dari 1 tahun.</p></div></div>
         <form id="leaveForm" class="leave-form">
-          <label id="leaveEmployeeWrap" hidden>Karyawan<select id="leaveEmployee"><option value="">Pilih karyawan</option></select></label>
+          <label id="leaveEmployeeWrap">Karyawan Mengajukan<select id="leaveEmployee"><option value="">Pilih karyawan</option></select><input type="text" id="leaveEmployeeName" readonly hidden placeholder="Memuat nama karyawan..."></label>
           <label>Tanggal Mulai<input type="date" id="leaveStart" required></label>
           <label>Tanggal Selesai<input type="date" id="leaveEnd" required></label>
           <label class="leave-reason">Alasan Cuti<textarea id="leaveReason" rows="3" maxlength="1000" required placeholder="Jelaskan alasan pengajuan cuti..."></textarea></label>
