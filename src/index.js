@@ -312,6 +312,18 @@ async function recordFailedLogin(env, attemptKey, now) {
 }
 
 
+async function ensureOrganizationTable(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_reporting (
+    employee_id INTEGER PRIMARY KEY,
+    manager_id INTEGER,
+    updated_by INTEGER,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK(manager_id IS NULL OR manager_id <> employee_id),
+    FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+    FOREIGN KEY(manager_id) REFERENCES employees(id) ON DELETE SET NULL
+  )`).run();
+}
+
 async function ensureKpiTables(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS kpi_indicators (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1341,6 +1353,48 @@ async function handleApi(request, env) {
     return json({ success: true, message: `Akun "${target.username}" berhasil dihapus. Data karyawan dan riwayat absensi tetap tersimpan.` });
   }
 
+
+  // STRUKTUR ORGANISASI
+  if (path === "/api/organization" && method === "GET") {
+    await ensureOrganizationTable(env);
+    const rows = await env.DB.prepare(`
+      SELECT e.id,e.nik,e.name,e.department,e.position,e.office,e.status,
+        r.manager_id AS managerId
+      FROM employees e
+      LEFT JOIN employee_reporting r ON r.employee_id=e.id
+      ORDER BY e.name COLLATE NOCASE
+    `).all();
+    return json({success:true,employees:rows.results.map(row=>({...row,id:String(row.id),managerId:row.managerId===null?null:String(row.managerId)}))});
+  }
+
+  const organizationMatch=path.match(/^\\/api\\/organization\\/(\\d+)$/);
+  if (organizationMatch && method === "PUT") {
+    if (!canManage(user)) return json({success:false,message:"Hanya Admin/HR yang dapat mengubah struktur organisasi."},403);
+    await ensureOrganizationTable(env);
+    const employeeId=Number(organizationMatch[1]), body=await readBody(request);
+    const managerId=body?.managerId===null||body?.managerId===""?null:Number(body?.managerId);
+    if(!Number.isInteger(employeeId)||employeeId<1||!(managerId===null||(Number.isInteger(managerId)&&managerId>0)))
+      return json({success:false,message:"Data karyawan atau atasan tidak valid."},400);
+    const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(employeeId).first();
+    if(!employee)return json({success:false,message:"Data karyawan tidak ditemukan."},404);
+    if(managerId!==null){
+      if(managerId===employeeId)return json({success:false,message:"Karyawan tidak dapat menjadi atasannya sendiri."},400);
+      const manager=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(managerId).first();
+      if(!manager)return json({success:false,message:"Data atasan tidak ditemukan."},404);
+      let cursor=managerId, visited=new Set([employeeId]);
+      while(cursor!==null){
+        if(visited.has(cursor))return json({success:false,message:"Penempatan atasan membentuk siklus dalam struktur organisasi."},400);
+        visited.add(cursor);
+        const next=await env.DB.prepare("SELECT manager_id AS managerId FROM employee_reporting WHERE employee_id=?").bind(cursor).first();
+        cursor=next?.managerId===null||next?.managerId===undefined?null:Number(next.managerId);
+      }
+    }
+    await env.DB.prepare(`INSERT INTO employee_reporting (employee_id,manager_id,updated_by)
+      VALUES (?,?,?)
+      ON CONFLICT(employee_id) DO UPDATE SET manager_id=excluded.manager_id,
+      updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP`).bind(employeeId,managerId,user.id).run();
+    return json({success:true,message:"Struktur organisasi berhasil diperbarui."});
+  }
 
   // KPI PER KARYAWAN: KHUSUS ADMIN
   if (path === "/api/kpi" && method === "GET") {
