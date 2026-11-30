@@ -312,6 +312,39 @@ async function recordFailedLogin(env, attemptKey, now) {
 }
 
 
+async function ensureKpiTables(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS kpi_indicators (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    unit TEXT NOT NULL DEFAULT '',
+    target REAL NOT NULL,
+    weight REAL NOT NULL,
+    direction TEXT NOT NULL DEFAULT 'higher' CHECK(direction IN ('higher','lower')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS kpi_evaluations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    indicator_id INTEGER NOT NULL,
+    period TEXT NOT NULL,
+    actual REAL NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    target_snapshot REAL NOT NULL,
+    weight_snapshot REAL NOT NULL,
+    direction_snapshot TEXT NOT NULL,
+    created_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(employee_id, indicator_id, period),
+    FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+    FOREIGN KEY(indicator_id) REFERENCES kpi_indicators(id)
+  )`).run();
+}
+
 async function ensureAuditLogTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS audit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1308,6 +1341,98 @@ async function handleApi(request, env) {
     return json({ success: true, message: `Akun "${target.username}" berhasil dihapus. Data karyawan dan riwayat absensi tetap tersimpan.` });
   }
 
+
+  // KPI PER KARYAWAN: KHUSUS ADMIN
+  if (path === "/api/kpi" && method === "GET") {
+    if (user.role !== "admin") return json({ success:false, message:"Hanya Admin yang dapat mengakses KPI." },403);
+    await ensureKpiTables(env);
+    const period = String(url.searchParams.get("period") || jakartaDateTime().date.slice(0,7));
+    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period)) return json({success:false,message:"Periode KPI harus berformat YYYY-MM."},400);
+    const [employeeRows, indicatorRows, evaluationRows] = await Promise.all([
+      env.DB.prepare("SELECT id, nik, name, department, position FROM employees ORDER BY name COLLATE NOCASE").all(),
+      env.DB.prepare("SELECT id, name, description, unit, target, weight, direction, is_active AS isActive FROM kpi_indicators ORDER BY is_active DESC, name COLLATE NOCASE").all(),
+      env.DB.prepare(`SELECT v.id, v.employee_id AS employeeId, v.indicator_id AS indicatorId, v.period,
+        v.actual, v.note, v.target_snapshot AS target, v.weight_snapshot AS weight,
+        v.direction_snapshot AS direction, e.name AS employeeName, e.nik,
+        i.name AS indicatorName, i.unit
+        FROM kpi_evaluations v
+        JOIN employees e ON e.id=v.employee_id
+        JOIN kpi_indicators i ON i.id=v.indicator_id
+        WHERE v.period=? ORDER BY e.name COLLATE NOCASE, i.name COLLATE NOCASE`).bind(period).all()
+    ]);
+    return json({success:true,period,employees:employeeRows.results.map(e=>({...e,id:String(e.id)})),
+      indicators:indicatorRows.results.map(i=>({...i,id:String(i.id),isActive:Boolean(i.isActive)})),
+      evaluations:evaluationRows.results.map(v=>({...v,id:String(v.id),employeeId:String(v.employeeId),indicatorId:String(v.indicatorId)}))});
+  }
+
+  if (path === "/api/kpi/indicators" && method === "POST") {
+    if (user.role !== "admin") return json({success:false,message:"Hanya Admin yang dapat mengelola indikator KPI."},403);
+    await ensureKpiTables(env);
+    const body=await readBody(request);
+    const name=String(body?.name||"").trim().slice(0,100);
+    const description=String(body?.description||"").trim().slice(0,500);
+    const unit=String(body?.unit||"").trim().slice(0,30);
+    const target=Number(body?.target), weight=Number(body?.weight);
+    const direction=String(body?.direction||"higher");
+    if(name.length<2||!Number.isFinite(target)||target<=0||!Number.isFinite(weight)||weight<=0||weight>100||!["higher","lower"].includes(direction))
+      return json({success:false,message:"Nama, target lebih dari 0, bobot 0–100, dan arah penilaian harus valid."},400);
+    await env.DB.prepare("INSERT INTO kpi_indicators (name,description,unit,target,weight,direction,created_by) VALUES (?,?,?,?,?,?,?)")
+      .bind(name,description,unit,target,weight,direction,user.id).run();
+    return json({success:true,message:"Indikator KPI berhasil ditambahkan."},201);
+  }
+
+  const kpiIndicatorMatch=path.match(/^\\/api\\/kpi\\/indicators\\/(\\d+)$/);
+  if (kpiIndicatorMatch && method === "PUT") {
+    if (user.role !== "admin") return json({success:false,message:"Hanya Admin yang dapat mengelola indikator KPI."},403);
+    await ensureKpiTables(env);
+    const id=Number(kpiIndicatorMatch[1]), body=await readBody(request);
+    const name=String(body?.name||"").trim().slice(0,100);
+    const description=String(body?.description||"").trim().slice(0,500);
+    const unit=String(body?.unit||"").trim().slice(0,30);
+    const target=Number(body?.target), weight=Number(body?.weight);
+    const direction=String(body?.direction||"higher"), isActive=body?.isActive===true;
+    if(name.length<2||!Number.isFinite(target)||target<=0||!Number.isFinite(weight)||weight<=0||weight>100||!["higher","lower"].includes(direction)||typeof body?.isActive!=="boolean")
+      return json({success:false,message:"Data indikator KPI tidak valid."},400);
+    const result=await env.DB.prepare("UPDATE kpi_indicators SET name=?,description=?,unit=?,target=?,weight=?,direction=?,is_active=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+      .bind(name,description,unit,target,weight,direction,isActive?1:0,id).run();
+    if(!result.meta.changes)return json({success:false,message:"Indikator KPI tidak ditemukan."},404);
+    return json({success:true,message:"Indikator KPI berhasil diperbarui."});
+  }
+
+  if (path === "/api/kpi/evaluations" && method === "POST") {
+    if (user.role !== "admin") return json({success:false,message:"Hanya Admin yang dapat menginput penilaian KPI."},403);
+    await ensureKpiTables(env);
+    const body=await readBody(request);
+    const employeeId=Number(body?.employeeId), period=String(body?.period||"");
+    const items=Array.isArray(body?.items)?body.items:[];
+    if(!Number.isInteger(employeeId)||employeeId<1||!/^\\d{4}-(0[1-9]|1[0-2])$/.test(period)||!items.length||items.length>100)
+      return json({success:false,message:"Karyawan, periode, atau daftar penilaian tidak valid."},400);
+    const employee=await env.DB.prepare("SELECT id FROM employees WHERE id=?").bind(employeeId).first();
+    if(!employee)return json({success:false,message:"Data karyawan tidak ditemukan."},404);
+    const active=await env.DB.prepare("SELECT id,target,weight,direction FROM kpi_indicators WHERE is_active=1").all();
+    if(!active.results.length)return json({success:false,message:"Buat minimal satu indikator KPI aktif sebelum melakukan penilaian."},400);
+    const activeById=new Map(active.results.map(i=>[Number(i.id),i]));
+    const seen=new Set(), statements=[];
+    for(const item of items){
+      const indicatorId=Number(item?.indicatorId), actual=Number(item?.actual);
+      const indicator=activeById.get(indicatorId);
+      if(!indicator||seen.has(indicatorId)||!Number.isFinite(actual)||actual<0)
+        return json({success:false,message:"Nilai realisasi tidak valid atau indikator tidak aktif."},400);
+      seen.add(indicatorId);
+      const note=String(item?.note||"").trim().slice(0,500);
+      statements.push(env.DB.prepare(`INSERT INTO kpi_evaluations
+        (employee_id,indicator_id,period,actual,note,target_snapshot,weight_snapshot,direction_snapshot,created_by)
+        VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(employee_id,indicator_id,period) DO UPDATE SET
+        actual=excluded.actual,note=excluded.note,target_snapshot=excluded.target_snapshot,
+        weight_snapshot=excluded.weight_snapshot,direction_snapshot=excluded.direction_snapshot,
+        created_by=excluded.created_by,updated_at=CURRENT_TIMESTAMP`)
+        .bind(employeeId,indicatorId,period,actual,note,indicator.target,indicator.weight,indicator.direction,user.id));
+    }
+    if(seen.size!==active.results.length)return json({success:false,message:"Lengkapi realisasi untuk seluruh indikator KPI aktif sebelum menyimpan."},400);
+    await env.DB.batch(statements);
+    return json({success:true,message:"Penilaian KPI berhasil disimpan."});
+  }
 
   // AUDIT LOG: HANYA ADMIN YANG DAPAT MELIHAT RIWAYAT AKTIVITAS
   if (path === "/api/audit-logs" && method === "GET") {
