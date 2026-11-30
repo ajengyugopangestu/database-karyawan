@@ -1032,23 +1032,9 @@ async function handleApi(request, env) {
       "SELECT * FROM employees ORDER BY id DESC"
     ).all();
 
-    // Admin/HR memerlukan data lengkap untuk pengelolaan. User hanya menerima
-    // informasi direktori yang diperlukan dan tidak menerima data pribadi sensitif.
-    const directoryResponse = row => ({
-      id: String(row.id),
-      nik: row.nik,
-      name: row.name,
-      department: row.department,
-      position: row.position,
-      joinDate: row.join_date,
-      status: row.status
-    });
-
     return json({
       success: true,
-      employees: canManage(user)
-        ? result.results.map(employeeResponse)
-        : result.results.map(directoryResponse)
+      employees: result.results.map(employeeResponse)
     });
   }
 
