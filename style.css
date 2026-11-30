@@ -648,3 +648,31 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .kpi-message-success{color:#23834b!important}
 .kpi-results-table strong small{color:var(--muted);font-weight:400}
 @media(max-width:760px){.kpi-indicator-inputs,.kpi-indicator-form{grid-template-columns:1fr}.kpi-entry-fields{grid-template-columns:1fr}.kpi-indicator-form .kpi-form-actions,.kpi-indicator-form .form-error{grid-column:auto}.kpi-evaluation-form,.kpi-indicator-form{padding-left:14px;padding-right:14px}.kpi-toolbar label{width:100%}}
+
+
+/* COMPANY ORGANIZATION CHART */
+.organization-stats{margin:18px 0}
+.organization-form{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) auto;gap:14px;align-items:end;padding:0 22px 22px}
+.organization-form label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12px;font-weight:600}
+.organization-form select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:#fff;color:var(--text);font:inherit}
+.organization-form-actions{display:flex;align-items:center}
+.organization-form .form-error{grid-column:1/-1}
+.organization-form .org-success{color:#23834b}
+.organization-tree{padding:10px 22px 26px;overflow-x:auto}
+.org-root-groups{display:flex;flex-direction:column;gap:26px;min-width:max-content;align-items:center}
+.org-root-group{display:flex;flex-direction:column;align-items:center;width:max-content;max-width:100%}
+.org-root-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:8px 0 12px}
+.org-tree-root,.org-children{list-style:none;margin:0;padding:0;display:flex;justify-content:center;gap:22px;position:relative}
+.org-node{display:flex;flex-direction:column;align-items:center;position:relative;padding-top:22px}
+.org-tree-root>.org-node{padding-top:0}
+.org-children{padding-top:22px;margin-top:0}
+.org-children:before{content:"";position:absolute;top:0;left:calc(50% - 1px);height:1px;width:calc(100% - 0px);background:#cbd5e1}
+.org-children>.org-node:before{content:"";position:absolute;top:0;left:50%;height:22px;width:1px;background:#cbd5e1}
+.org-tree-root>.org-node>.org-children:before{top:0}
+.org-person-card{display:flex;align-items:center;gap:11px;width:250px;min-height:82px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(20,40,80,.045);position:relative;z-index:1}
+.org-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:#edf2ff;color:var(--blue);font-size:12px;font-weight:800}
+.org-person-info{display:flex;flex-direction:column;min-width:0;gap:4px;flex:1}
+.org-person-info strong{font-size:12px;color:var(--navy);overflow-wrap:anywhere}
+.org-person-info span,.org-person-info small{font-size:10px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
+.org-employee-status{font-size:9px;color:var(--muted);align-self:flex-start}
+@media(max-width:760px){.organization-form{grid-template-columns:1fr;padding-left:14px;padding-right:14px}.organization-form .form-error{grid-column:auto}.organization-tree{padding-left:14px;padding-right:14px}.org-tree-root,.org-children{gap:12px}.org-person-card{width:220px}}
