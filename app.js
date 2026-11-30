@@ -231,6 +231,10 @@ async function loadCurrentUser() {
     document.querySelectorAll("[data-manage-only]").forEach(el => el.hidden = !canManageEmployees);
     document.querySelectorAll("[data-user-only]").forEach(el => el.hidden = currentUser.role !== "user");
     document.querySelectorAll("[data-admin-only]").forEach(el => el.hidden = currentUser.role !== "admin");
+    const employeeNav = document.querySelector('.nav-item[data-page="employees"]');
+    if (employeeNav) employeeNav.lastChild.textContent = currentUser.role === "user"
+        ? " Karyawan Saya"
+        : " Daftar Karyawan";
     $("storageStatus").textContent = "Cloudflare D1";
 }
 
