@@ -82,8 +82,10 @@ async function loadMyIdCard(){
   $("myIdCardLoading").hidden=true;$("myIdCardPreview").hidden=false;const q=$("myIdCardQr");q.innerHTML="";
   if(myIdCardQrToken&&typeof QRCode!=="undefined")new QRCode(q,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:220,height:220,correctLevel:QRCode.CorrectLevel.H});
   $("downloadMyIdCard").disabled=false;
+  setTimeout(()=>{myIdCardPreviewOnly=true;$("downloadMyIdCard").click();},80);
  }catch(err){showMyIdCardError(err.message||"Gagal memuat ID Card.");}
 }
+let myIdCardPreviewOnly=false;
 $("downloadMyIdCard").addEventListener("click",async()=>{
  if(!myIdCardEmployee||!currentUser)return;const btn=$("downloadMyIdCard");btn.disabled=true;btn.textContent="Menyiapkan ID Card...";
  try{
@@ -139,6 +141,14 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   ctx.fillStyle=deep;ctx.fillRect(bx,top+1132,W,76);
   drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI  |  HUMAN RESOURCES",bx+W/2,top+1170,620,"bold 17px Arial","#fff","center");
   ctx.restore();
+  if(myIdCardPreviewOnly){
+   const frontCanvas=$("myIdCardFrontPreview"),backCanvas=$("myIdCardBackPreview");
+   [frontCanvas,backCanvas].forEach(el=>{el.width=W;el.height=H;});
+   frontCanvas.getContext("2d").drawImage(c,fx,top,W,H);
+   backCanvas.getContext("2d").drawImage(c,bx,top,W,H);
+   myIdCardPreviewOnly=false;
+   return;
+  }
   const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Gagal membuat file gambar.");
   const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="PT-Putranata-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
  }catch(err){showToast(err.message||"Gagal mengunduh ID Card.");}
