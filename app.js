@@ -57,8 +57,8 @@ function drawCardFitText(ctx,text,x,y,max,font,color,align="left"){
 }
 function drawCompanyLogo(ctx,img,x,y,size){
  ctx.save();ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(x,y,size,size,Math.round(size*.22));ctx.fill();
- if(img){try{ctx.drawImage(img,x+size*.12,y+size*.12,size*.76,size*.76);}catch(_){drawCardFitText(ctx,"PAM",x+size/2,y+size/2,size*.72,"bold 22px Arial","#b20d18","center");}}
- else drawCardFitText(ctx,"PAM",x+size/2,y+size/2,size*.72,"bold 22px Arial","#b20d18","center");
+ if(img){ctx.drawImage(img,x+size*.12,y+size*.12,size*.76,size*.76);}
+ else throw new Error("Logo PT Putranata tidak berhasil dimuat.");
  ctx.restore();
 }
 function drawCardSkyline(ctx,x,y,w,h){
@@ -73,7 +73,7 @@ async function loadMyIdCard(){
  try{
   const r=await apiRequest("/api/my-id-card",{method:"GET"});myIdCardEmployee=r.employee;myIdCardQrToken=r.employee.qrToken||"";const e=myIdCardEmployee;
   $("myIdCardName").textContent=e.name||"—";$("myIdCardNik").textContent=e.nik||"—";$("myIdCardPosition").textContent=e.position||"—";$("myIdCardDepartment").textContent=e.department||"—";
-  $("myIdCardDivision").textContent=e.division||e.department||"—";$("myIdCardBackDepartment").textContent=e.department||"—";$("myIdCardOffice").textContent=e.office||"—";
+  $("myIdCardDivision").textContent=e.division||e.department||"—";$("myIdCardBackPosition").textContent=e.position||"—";$("myIdCardOffice").textContent=e.office||"—";
   $("myIdCardInitials").textContent=initials(e.name||"HR");
   const p=$("myIdCardPhoto");p.hidden=true;$("myIdCardInitials").hidden=false;myIdCardPhotoReady=false;
   p.onload=()=>{myIdCardPhotoReady=true;p.hidden=false;$("myIdCardInitials").hidden=true;};
@@ -91,7 +91,7 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   c.width=M*2+W*2+G;c.height=H+M*2;const ctx=c.getContext("2d"),navy="#08295c",deep="#061f49",blue="#087cf0",ink="#102653",muted="#536687";
   ctx.fillStyle="#f1f4f9";ctx.fillRect(0,0,c.width,c.height);
   const photo=e.photoDataUrl?await loadCardImage(e.photoDataUrl).catch(()=>null):null;
-  const logo=await loadCardImage("https://putranataadimandiri.com/images/logo-putranata-small.png").catch(()=>null);
+  const logo=await loadCardImage("/api/public-company-logo").catch(()=>null);
   const card=x=>{ctx.beginPath();ctx.roundRect(x,top,W,H,52);ctx.fillStyle="#fff";ctx.fill();ctx.save();ctx.beginPath();ctx.roundRect(x,top,W,H,52);ctx.clip();};
   // FRONT: company identity, moderately sized portrait, name and employee ID
   card(fx);
@@ -125,13 +125,13 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   drawCardFitText(ctx,"Together for a Better Tomorrow",bx+W/2,top+145,620,"italic 25px Arial","#e2ebff","center");
   ctx.strokeStyle="#a8bad5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx+65,top+214);ctx.lineTo(bx+W-65,top+214);ctx.stroke();
   ctx.beginPath();ctx.moveTo(bx,top+282);ctx.bezierCurveTo(bx+210,top+230,bx+470,top+285,bx+W,top+385);ctx.lineTo(bx+W,top+H);ctx.lineTo(bx,top+H);ctx.closePath();ctx.fillStyle="#f8faff";ctx.fill();
-  const rows=[["DIVISION",e.division||e.department],["DEPARTMENT",e.department],["OFFICE",e.office]];
+  const rows=[["DIVISION",e.division||e.department],["POSITION",e.position],["OFFICE",e.office]];
   rows.forEach((r,i)=>{const yy=top+352+i*112;ctx.beginPath();ctx.arc(bx+84,yy,31,0,Math.PI*2);ctx.fillStyle=i===1?deep:"#0757c7";ctx.fill();drawCardFitText(ctx,["◆","⌖","▦"][i],bx+84,yy,55,"bold 27px Arial","#fff","center");drawCardFitText(ctx,r[0],bx+153,yy-17,450,"20px Arial",muted);drawCardFitText(ctx,r[1],bx+153,yy+20,450,"bold 27px Arial",ink);});
   if(myIdCardQrToken&&typeof QRCode!=="undefined"){
    const holder=document.createElement("div");new QRCode(holder,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:300,height:300,correctLevel:QRCode.CorrectLevel.H});
    const qr=holder.querySelector("canvas")||holder.querySelector("img");
    if(qr){const qx=bx+190,qy=top+740,qs=300;ctx.beginPath();ctx.roundRect(qx-22,qy-22,qs+44,qs+44,30);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(qr,qx,qy,qs,qs);
-    ctx.beginPath();ctx.arc(qx+qs/2,qy+qs/2,39,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.fillStyle=blue;ctx.font="bold 30px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("PAM",qx+qs/2,qy+qs/2);ctx.textAlign="left";ctx.textBaseline="alphabetic";}
+    ctx.beginPath();ctx.roundRect(qx+qs/2-42,qy+qs/2-42,84,84,15);ctx.fillStyle="#fff";ctx.fill();if(logo){ctx.drawImage(logo,qx+qs/2-34,qy+qs/2-34,68,68);}else{throw new Error("Logo perusahaan tidak tersedia untuk QR Code.");}}
   }
   ctx.beginPath();ctx.roundRect(bx+178,top+1070,324,56,28);ctx.fillStyle="#0b3b81";ctx.fill();
   drawCardFitText(ctx,"SCAN FOR PROFILE",bx+340,top+1098,290,"bold 19px Arial","#fff","center");
