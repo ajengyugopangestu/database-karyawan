@@ -137,8 +137,8 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   if(myIdCardPreviewOnly){
    const frontCanvas=$("myIdCardFrontPreview"),backCanvas=$("myIdCardBackPreview");
    [frontCanvas,backCanvas].forEach(el=>{el.width=W;el.height=H;});
-   frontCanvas.getContext("2d").drawImage(c,fx,top,W,H);
-   backCanvas.getContext("2d").drawImage(c,bx,top,W,H);
+   frontCanvas.getContext("2d").drawImage(c,fx,top,W,H,0,0,W,H);
+   backCanvas.getContext("2d").drawImage(c,bx,top,W,H,0,0,W,H);
    myIdCardPreviewOnly=false;
    return;
   }
