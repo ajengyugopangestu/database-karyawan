@@ -59,88 +59,87 @@ function drawCardImageContain(ctx,img,x,y,w,h){
  ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
 }
 function drawCardSkyline(ctx,x,y,w,h){
- ctx.save();ctx.globalAlpha=.2;ctx.fillStyle="#1e5eb8";
- const base=y+h*.82;
- for(let i=0;i<14;i++){const bx=x+i*w/14,bw=w/17,bh=h*(.12+(i%4)*.045);ctx.fillRect(bx,base-bh,bw,bh);ctx.fillRect(bx+bw*.2,base-bh-h*.045,bw*.6,h*.045);}
- ctx.strokeStyle="#1e5eb8";ctx.lineWidth=3;
- for(let i=0;i<5;i++){const bx=x+i*w/5+20;ctx.beginPath();ctx.moveTo(bx,base);ctx.lineTo(bx,base-h*.45);ctx.lineTo(bx+12,base-h*.49);ctx.lineTo(bx+24,base-h*.45);ctx.lineTo(bx+24,base);ctx.stroke();}
- ctx.restore();
+ ctx.save();ctx.fillStyle="#0b3b81";ctx.globalAlpha=.95;const base=y+h;
+ const tanks=[[.02,.52,.18,.45],[.22,.68,.12,.3],[.39,.45,.2,.55],[.66,.62,.13,.38],[.82,.35,.12,.65]];
+ tanks.forEach(([px,py,pw,ph])=>{const xx=x+w*px,ww=w*pw,hh=h*ph,yy=base-hh;ctx.fillRect(xx,yy,ww,hh);ctx.beginPath();ctx.ellipse(xx+ww/2,yy,ww/2,hh*.09,0,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(xx+ww*.42,yy-h*.18,ww*.16,h*.18);});
+ for(let i=0;i<4;i++){const xx=x+w*(.1+i*.25);ctx.fillRect(xx,base-h*.82,w*.025,h*.82);ctx.fillRect(xx-w*.025,base-h*.84,w*.075,h*.025);}
+ ctx.fillRect(x,y+h*.94,w,h*.06);ctx.restore();
 }
 async function loadMyIdCard(){
  $("myIdCardLoading").hidden=false;$("myIdCardError").textContent="";$("myIdCardPreview").hidden=true;$("downloadMyIdCard").disabled=true;
  try{
   const r=await apiRequest("/api/my-id-card",{method:"GET"});myIdCardEmployee=r.employee;myIdCardQrToken=r.employee.qrToken||"";const e=myIdCardEmployee;
   $("myIdCardName").textContent=e.name||"—";$("myIdCardNik").textContent=e.nik||"—";$("myIdCardPosition").textContent=e.position||"—";$("myIdCardDepartment").textContent=e.department||"—";
-  $("myIdCardBackPosition").textContent=e.position||"—";$("myIdCardBackDepartment").textContent=e.department||"—";$("myIdCardOffice").textContent=e.office||"—";
+  $("myIdCardDivision").textContent=e.division||e.department||"—";$("myIdCardBackDepartment").textContent=e.department||"—";$("myIdCardOffice").textContent=e.office||"—";
   $("myIdCardInitials").textContent=initials(e.name||"HR");
   const p=$("myIdCardPhoto");p.hidden=true;$("myIdCardInitials").hidden=false;myIdCardPhotoReady=false;
   p.onload=()=>{myIdCardPhotoReady=true;p.hidden=false;$("myIdCardInitials").hidden=true;};
   p.onerror=()=>{myIdCardPhotoReady=false;p.hidden=true;$("myIdCardInitials").hidden=false;};
   p.removeAttribute("src");if(e.photoDataUrl)p.src=e.photoDataUrl;
   $("myIdCardLoading").hidden=true;$("myIdCardPreview").hidden=false;const q=$("myIdCardQr");q.innerHTML="";
-  if(myIdCardQrToken&&typeof QRCode!=="undefined")new QRCode(q,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:180,height:180,correctLevel:QRCode.CorrectLevel.H});
+  if(myIdCardQrToken&&typeof QRCode!=="undefined")new QRCode(q,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:220,height:220,correctLevel:QRCode.CorrectLevel.H});
   $("downloadMyIdCard").disabled=false;
  }catch(err){showMyIdCardError(err.message||"Gagal memuat ID Card.");}
 }
 $("downloadMyIdCard").addEventListener("click",async()=>{
  if(!myIdCardEmployee||!currentUser)return;const btn=$("downloadMyIdCard");btn.disabled=true;btn.textContent="Menyiapkan ID Card...";
  try{
-  const e=myIdCardEmployee,c=document.createElement("canvas"),W=720,H=1280,G=42,M=36,fx=M,bx=M+W+G,top=M;
-  c.width=M*2+W*2+G;c.height=H+M*2;const ctx=c.getContext("2d"),navy="#08295c",deep="#061f4b",blue="#087cf0",ink="#10234d",muted="#53627e";
-  ctx.fillStyle="#f1f4f9";ctx.fillRect(0,0,c.width,c.height);
-  const [logo,photo]=await Promise.all([loadCardImage("/api/public-company-logo").catch(()=>null),e.photoDataUrl?loadCardImage(e.photoDataUrl).catch(()=>null):Promise.resolve(null)]);
-  const roundCard=x=>{ctx.beginPath();ctx.roundRect(x,top,W,H,54);ctx.fillStyle="#fff";ctx.fill();ctx.save();ctx.beginPath();ctx.roundRect(x,top,W,H,54);ctx.clip();};
-  const finish=()=>ctx.restore();
-  // FRONT: portrait composition
+  const e=myIdCardEmployee,c=document.createElement("canvas"),W=680,H=1180,G=84,M=36,fx=M,bx=M+W+G,top=M;
+  c.width=M*2+W*2+G;c.height=H+M*2;const ctx=c.getContext("2d"),navy="#092653",deep="#061f49",blue="#087cf0",ink="#102653",muted="#536687";
+  ctx.fillStyle="#f4f7fc";ctx.fillRect(0,0,c.width,c.height);
+  const photo=e.photoDataUrl?await loadCardImage(e.photoDataUrl).catch(()=>null):null;
+  const roundCard=x=>{ctx.beginPath();ctx.roundRect(x,top,W,H,52);ctx.fillStyle="#fff";ctx.fill();ctx.save();ctx.beginPath();ctx.roundRect(x,top,W,H,52);ctx.clip();};
+  // FRONT SIDE — PeopleDesk branding, employee photo and Employee ID
   roundCard(fx);
-  ctx.fillStyle=deep;ctx.fillRect(fx,top,W,500);
-  ctx.beginPath();ctx.moveTo(fx,top+490);ctx.bezierCurveTo(fx+170,top+385,fx+440,top+450,fx+W,top+300);ctx.lineTo(fx+W,top+410);ctx.bezierCurveTo(fx+470,top+560,fx+170,top+490,fx,top+610);ctx.closePath();ctx.fillStyle=blue;ctx.fill();
-  ctx.beginPath();ctx.moveTo(fx,top+610);ctx.bezierCurveTo(fx+180,top+500,fx+440,top+555,fx+W,top+420);ctx.lineTo(fx+W,top+H);ctx.lineTo(fx,top+H);ctx.closePath();ctx.fillStyle="#f7f9fd";ctx.fill();
-  // company logo + name
-  if(logo){ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(fx+74,top+74,128,128,28);ctx.fill();drawCardImageContain(ctx,logo,fx+90,top+90,96,96);}
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",fx+225,top+126,445,"bold 29px Arial","#fff");
-  drawCardFitText(ctx,"EMPLOYEE IDENTIFICATION",fx+225,top+174,445,"22px Arial","#dce9ff");
-  // employee portrait
-  const px=fx+190,py=top+285,pw=340,ph=440;
-  ctx.beginPath();ctx.roundRect(px-13,py-13,pw+26,ph+26,52);ctx.fillStyle="#fff";ctx.fill();
-  ctx.beginPath();ctx.roundRect(px,py,pw,ph,42);ctx.fillStyle="#e8edf7";ctx.fill();
-  if(photo){ctx.save();ctx.beginPath();ctx.roundRect(px,py,pw,ph,42);ctx.clip();drawIdCardCover(ctx,photo,px,py,pw,ph);ctx.restore();}
-  else drawCardFitText(ctx,initials(e.name||"HR"),px+pw/2,py+ph/2,260,"bold 92px Arial",blue,"center");
-  drawCardFitText(ctx,e.name,fx+W/2,top+800,620,"bold 48px Arial",ink,"center");
-  ctx.fillStyle=blue;ctx.fillRect(fx+95,top+846,W-190,5);
-  drawCardFitText(ctx,e.position,fx+W/2,top+905,620,"bold 32px Arial",ink,"center");
-  drawCardFitText(ctx,e.department,fx+W/2,top+952,620,"26px Arial",muted,"center");
-  // Employee ID band
-  ctx.fillStyle="#eef3fc";ctx.beginPath();ctx.roundRect(fx+66,top+1020,W-132,105,24);ctx.fill();
-  drawCardFitText(ctx,"EMPLOYEE ID",fx+112,top+1053,500,"bold 18px Arial",muted);
-  drawCardFitText(ctx,e.nik,fx+112,top+1095,500,"bold 30px Arial",ink);
-  ctx.fillStyle=deep;ctx.fillRect(fx,top+1160,W,120);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",fx+W/2,top+1203,640,"bold 25px Arial","#fff","center");
-  drawCardFitText(ctx,"Together for a Better Tomorrow",fx+W/2,top+1242,640,"italic 21px Arial","#dce9ff","center");
-  finish();
-  // BACK: company header, employment details, QR, industrial footer
+  ctx.fillStyle=deep;ctx.fillRect(fx,top,W,510);
+  ctx.beginPath();ctx.moveTo(fx,top+430);ctx.bezierCurveTo(fx+170,top+330,fx+420,top+420,fx+W,top+260);ctx.lineTo(fx+W,top+365);ctx.bezierCurveTo(fx+430,top+510,fx+180,top+450,fx,top+570);ctx.closePath();ctx.fillStyle=blue;ctx.fill();
+  ctx.beginPath();ctx.moveTo(fx,top+570);ctx.bezierCurveTo(fx+190,top+465,fx+440,top+520,fx+W,top+390);ctx.lineTo(fx+W,top+H);ctx.lineTo(fx,top+H);ctx.closePath();ctx.fillStyle="#f8faff";ctx.fill();
+  // PeopleDesk mark
+  ctx.save();ctx.translate(fx+82,top+82);ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(0,0,104,104,26);ctx.fill();ctx.fillStyle=blue;ctx.font="italic 900 90px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("P",52,55);ctx.restore();
+  drawCardFitText(ctx,"People",fx+220,top+118,390,"bold 44px Arial","#fff");
+  drawCardFitText(ctx,"Desk",fx+350,top+118,250,"bold 44px Arial","#1595ff");
+  drawCardFitText(ctx,"Employee Directory",fx+220,top+165,400,"24px Arial","#e4edff");
+  // Portrait
+  const px=fx+175,py=top+265,pw=330,ph=400;
+  ctx.beginPath();ctx.roundRect(px-12,py-12,pw+24,ph+24,48);ctx.fillStyle="#fff";ctx.fill();
+  ctx.beginPath();ctx.roundRect(px,py,pw,ph,38);ctx.fillStyle="#e8edf7";ctx.fill();
+  if(photo){ctx.save();ctx.beginPath();ctx.roundRect(px,py,pw,ph,38);ctx.clip();drawIdCardCover(ctx,photo,px,py,pw,ph);ctx.restore();}
+  else drawCardFitText(ctx,initials(e.name||"HR"),px+pw/2,py+ph/2,260,"bold 88px Arial",blue,"center");
+  drawCardFitText(ctx,e.name,fx+W/2,top+730,600,"bold 48px Arial",ink,"center");
+  ctx.fillStyle=blue;ctx.fillRect(fx+88,top+774,W-176,5);
+  drawCardFitText(ctx,e.position,fx+W/2,top+830,600,"bold 32px Arial",ink,"center");
+  drawCardFitText(ctx,e.department,fx+W/2,top+875,600,"27px Arial",muted,"center");
+  ctx.fillStyle="#eef3fc";ctx.beginPath();ctx.roundRect(fx+68,top+930,W-136,104,22);ctx.fill();
+  drawCardFitText(ctx,"EMPLOYEE ID",fx+112,top+963,480,"bold 18px Arial",muted);
+  drawCardFitText(ctx,e.nik,fx+112,top+1007,480,"bold 30px Arial",ink);
+  ctx.fillStyle=deep;ctx.fillRect(fx,top+1065,W,115);
+  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",fx+W/2,top+1104,620,"bold 25px Arial","#fff","center");
+  drawCardFitText(ctx,"Together for a Better Tomorrow",fx+W/2,top+1144,620,"italic 21px Arial","#dce9ff","center");
+  ctx.restore();
+  // BACK SIDE — company identity, Division / Department / Office and QR
   roundCard(bx);
-  ctx.fillStyle=deep;ctx.fillRect(bx,top,W,330);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",bx+W/2,top+112,640,"bold 34px Arial","#fff","center");
-  drawCardFitText(ctx,"Together for a Better Tomorrow",bx+W/2,top+162,640,"italic 25px Arial","#e1eaff","center");
-  ctx.strokeStyle="#8ca6cc";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx+70,top+220);ctx.lineTo(bx+W-70,top+220);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(bx,top+330);ctx.bezierCurveTo(bx+200,top+285,bx+490,top+320,bx+W,top+420);ctx.lineTo(bx+W,top+H);ctx.lineTo(bx,top+H);ctx.closePath();ctx.fillStyle="#f8faff";ctx.fill();
-  const rows=[["POSITION",e.position],["DEPARTMENT",e.department],["OFFICE",e.office]];
-  rows.forEach((r,i)=>{const yy=top+410+i*116;ctx.beginPath();ctx.arc(bx+92,yy,34,0,Math.PI*2);ctx.fillStyle=i===1?deep:"#0757c7";ctx.fill();drawCardFitText(ctx,["◆","⌖","▦"][i],bx+92,yy,60,"bold 31px Arial","#fff","center");drawCardFitText(ctx,r[0],bx+164,yy-17,470,"20px Arial",muted);drawCardFitText(ctx,r[1],bx+164,yy+20,470,"bold 27px Arial",ink);});
-  // QR image
+  ctx.fillStyle=deep;ctx.fillRect(bx,top,W,290);
+  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",bx+W/2,top+105,620,"bold 34px Arial","#fff","center");
+  drawCardFitText(ctx,"Together for a Better Tomorrow",bx+W/2,top+153,620,"italic 25px Arial","#e2ebff","center");
+  ctx.strokeStyle="#91a8ca";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx+65,top+215);ctx.lineTo(bx+W-65,top+215);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx,top+290);ctx.bezierCurveTo(bx+200,top+245,bx+480,top+290,bx+W,top+390);ctx.lineTo(bx+W,top+H);ctx.lineTo(bx,top+H);ctx.closePath();ctx.fillStyle="#f8faff";ctx.fill();
+  const rows=[["DIVISION",e.division||e.department],["DEPARTMENT",e.department],["OFFICE",e.office]];
+  rows.forEach((r,i)=>{const yy=top+370+i*112;ctx.beginPath();ctx.arc(bx+82,yy,32,0,Math.PI*2);ctx.fillStyle=i===1?deep:"#0757c7";ctx.fill();drawCardFitText(ctx,["◆","⌖","▦"][i],bx+82,yy,55,"bold 28px Arial","#fff","center");drawCardFitText(ctx,r[0],bx+150,yy-17,460,"20px Arial",muted);drawCardFitText(ctx,r[1],bx+150,yy+20,460,"bold 27px Arial",ink);});
+  // QR with high error correction and a quiet-zone frame
   if(myIdCardQrToken&&typeof QRCode!=="undefined"){
    const holder=document.createElement("div");new QRCode(holder,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:300,height:300,correctLevel:QRCode.CorrectLevel.H});
    const qr=holder.querySelector("canvas")||holder.querySelector("img");
-   if(qr){const qx=bx+210,qy=top+770,qs=300;ctx.beginPath();ctx.roundRect(qx-24,qy-24,qs+48,qs+48,34);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(qr,qx,qy,qs,qs);}
+   if(qr){const qx=bx+190,qy=top+760,qs=300;ctx.beginPath();ctx.roundRect(qx-22,qy-22,qs+44,qs+44,32);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(qr,qx,qy,qs,qs);
+    ctx.beginPath();ctx.arc(qx+qs/2,qy+qs/2,43,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.fillStyle=blue;ctx.font="italic 900 64px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("P",qx+qs/2,qy+qs/2+2);ctx.textAlign="left";ctx.textBaseline="alphabetic";}
   }
-  ctx.beginPath();ctx.roundRect(bx+210,top+1115,300,58,28);ctx.fillStyle=navy;ctx.fill();
-  drawCardFitText(ctx,"SCAN FOR PROFILE",bx+360,top+1144,270,"bold 21px Arial","#fff","center");
-  drawCardSkyline(ctx,bx,top+1160,W,120);
-  ctx.fillStyle=deep;ctx.fillRect(bx,top+1210,W,70);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI  |  PEOPLE OPERATIONS",bx+W/2,top+1245,660,"bold 15px Arial","#fff","center");
-  finish();
+  ctx.beginPath();ctx.roundRect(bx+180,top+1090,320,58,28);ctx.fillStyle="#0b3b81";ctx.fill();
+  drawCardFitText(ctx,"⌗  SCAN FOR PROFILE",bx+340,top+1119,300,"bold 20px Arial","#fff","center");
+  drawCardSkyline(ctx,bx,top+1100,W,80);
+  ctx.fillStyle=deep;ctx.fillRect(bx,top+1115,W,65);
+  drawCardFitText(ctx,"PeopleDesk  |  HR Information System",bx+W/2,top+1148,620,"bold 19px Arial","#fff","center");
+  ctx.restore();
   const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Gagal membuat file gambar.");
-  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="PT-Putranata-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
+  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="PeopleDesk-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
  }catch(err){showToast(err.message||"Gagal mengunduh ID Card.");}
  finally{btn.disabled=false;btn.textContent="Download ID Card (PNG)";}
 });
