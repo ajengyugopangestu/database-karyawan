@@ -50,137 +50,42 @@ function drawIdCardCover(ctx, img, x, y, w, h) {
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
-function drawIdCardText(ctx, text, y, font, color, maxWidth = 1040) {
-    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    let value = String(text || "—");
-    while (ctx.measureText(value).width > maxWidth && value.length > 4) value = value.slice(0, -2) + "…";
-    ctx.fillText(value, 600, y);
-    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+function drawCardFitText(ctx,text,x,y,max,font,color,align="left"){let v=String(text||"—");ctx.font=font;while(ctx.measureText(v).width>max&&v.length>4)v=v.slice(0,-2)+"…";ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillText(v,x,y);ctx.textAlign="left";ctx.textBaseline="alphabetic";}
+async function loadMyIdCard(){
+ $("myIdCardLoading").hidden=false;$("myIdCardError").textContent="";$("myIdCardPreview").hidden=true;$("downloadMyIdCard").disabled=true;
+ const r=await apiRequest("/api/my-id-card",{method:"GET"});myIdCardEmployee=r.employee;myIdCardQrToken=r.employee.qrToken||"";const e=myIdCardEmployee;
+ $("myIdCardName").textContent=e.name||"—";$("myIdCardNik").textContent=e.nik||"—";$("myIdCardPosition").textContent=e.position||"—";$("myIdCardDepartment").textContent=e.department||"—";$("myIdCardInitials").textContent=initials(e.name||"HR");
+ const p=$("myIdCardPhoto");p.hidden=true;$("myIdCardInitials").hidden=false;myIdCardPhotoReady=false;p.onload=()=>{myIdCardPhotoReady=true;p.hidden=false;$("myIdCardInitials").hidden=true;};p.onerror=()=>{myIdCardPhotoReady=false;p.hidden=true;$("myIdCardInitials").hidden=false;};p.removeAttribute("src");if(e.photoDataUrl)p.src=e.photoDataUrl;
+ $("myIdCardLoading").hidden=true;$("myIdCardPreview").hidden=false;const q=$("myIdCardQr");q.innerHTML="";
+ if(myIdCardQrToken&&typeof QRCode!=="undefined")new QRCode(q,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:180,height:180,correctLevel:QRCode.CorrectLevel.H});
+ $("downloadMyIdCard").disabled=false;
 }
-
-async function loadMyIdCard() {
-    $("myIdCardLoading").hidden = false;
-    $("myIdCardError").textContent = "";
-    $("myIdCardPreview").hidden = true;
-    $("downloadMyIdCard").disabled = true;
-    const result = await apiRequest("/api/my-id-card", { method: "GET" });
-    myIdCardEmployee = result.employee;
-    myIdCardQrToken = result.employee.qrToken || "";
-    const e = myIdCardEmployee;
-    $("myIdCardName").textContent = e.name || "—";
-    $("myIdCardNik").textContent = e.nik || "—";
-    $("myIdCardPosition").textContent = e.position || "—";
-    $("myIdCardDepartment").textContent = e.department || "—";
-    $("myIdCardInitials").textContent = initials(e.name || "HR");
-    const photo = $("myIdCardPhoto");
-    photo.hidden = true;
-    $("myIdCardInitials").hidden = false;
-    myIdCardPhotoReady = false;
-    photo.onload = () => { myIdCardPhotoReady = true; photo.hidden = false; $("myIdCardInitials").hidden = true; };
-    photo.onerror = () => { myIdCardPhotoReady = false; photo.hidden = true; $("myIdCardInitials").hidden = false; };
-    photo.removeAttribute("src");
-    if (e.photoDataUrl) photo.src = e.photoDataUrl;
-    $("myIdCardLoading").hidden = true;
-    $("myIdCardPreview").hidden = false;
-    const qrBox = $("myIdCardQr");
-    qrBox.innerHTML = "";
-    if (myIdCardQrToken && typeof QRCode !== "undefined") {
-        new QRCode(qrBox, {
-            text: new URL(`/profile.html?token=${encodeURIComponent(myIdCardQrToken)}`, window.location.origin).toString(),
-            width: 150,
-            height: 150,
-            correctLevel: QRCode.CorrectLevel.H
-        });
-    }
-    $("downloadMyIdCard").disabled = false;
-}
-
-$("downloadMyIdCard").addEventListener("click", async () => {
-    if (!myIdCardEmployee || !currentUser) return;
-    const button = $("downloadMyIdCard");
-    button.disabled = true; button.textContent = "Menyiapkan gambar...";
-    try {
-        const e = myIdCardEmployee;
-        const canvas = document.createElement("canvas");
-        canvas.width = 1200; canvas.height = 1800;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#f3f6fb"; ctx.fillRect(0, 0, 1200, 1800);
-        const x = 35, y = 35, w = 1130, h = 1730, radius = 34;
-        ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#e5eaf2"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill(); ctx.stroke();
-        ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.clip();
-        try {
-            const watermark = await loadCardImage("/api/public-company-logo");
-            ctx.globalAlpha = .045; ctx.drawImage(watermark, 350, 690, 500, 500);
-        } catch (error) {}
-        ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, 245);
-        try {
-            const logo = await loadCardImage("/api/public-company-logo");
-            ctx.drawImage(logo, 600 - 59, 75, 118, 118);
-        } catch (error) {}
-        drawIdCardText(ctx, "PT PUTRANATA ADI MANDIRI", 235, "bold 38px Arial", "#24344d", 1050);
-        drawIdCardText(ctx, "Employee Profile", 282, "28px Arial", "#8793a6");
-        ctx.strokeStyle = "#edf0f5"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(85, 330); ctx.lineTo(1115, 330); ctx.stroke();
-        drawIdCardText(ctx, "EMPLOYEE INFORMATION", 410, "bold 28px Arial", "#8793a6", 1050);
-        const photoW = 360, photoH = 480, photoX = 420, photoY = 465;
-        ctx.fillStyle = "#eaf0ff"; ctx.fillRect(photoX, photoY, photoW, photoH);
-        const photoSource = e.photoDataUrl || "";
-        if (photoSource) {
-            try {
-                const photo = await loadCardImage(photoSource);
-                drawIdCardCover(ctx, photo, photoX, photoY, photoW, photoH);
-            } catch (error) {
-                ctx.fillStyle = "#3569e8"; ctx.font = "bold 72px Arial"; ctx.textAlign = "center";
-                ctx.fillText(initials(e.name || "HR"), 600, 720); ctx.textAlign = "left";
-            }
-        } else {
-            ctx.fillStyle = "#3569e8"; ctx.font = "bold 72px Arial"; ctx.textAlign = "center";
-            ctx.fillText(initials(e.name || "HR"), 600, 720); ctx.textAlign = "left";
-        }
-        drawIdCardText(ctx, e.name, 1010, "bold 48px Arial", "#24344d", 1050);
-        drawIdCardText(ctx, "Employee ID: " + (e.nik || "—"), 1075, "30px Arial", "#7b8799", 1050);
-        ctx.strokeStyle = "#edf0f5"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(100, 1140); ctx.lineTo(1100, 1140); ctx.stroke();
-        drawIdCardText(ctx, "Position", 1215, "26px Arial", "#7b8799");
-        drawIdCardText(ctx, e.position, 1270, "bold 36px Arial", "#263752", 1050);
-        ctx.strokeStyle = "#edf0f5"; ctx.beginPath(); ctx.moveTo(100, 1325); ctx.lineTo(1100, 1325); ctx.stroke();
-        drawIdCardText(ctx, "Division", 1320, "26px Arial", "#7b8799");
-        drawIdCardText(ctx, e.department, 1370, "bold 36px Arial", "#263752", 1050);
-        if (myIdCardQrToken && typeof QRCode !== "undefined") {
-            const qrHolder = document.createElement("div");
-            new QRCode(qrHolder, {
-                text: new URL(`/profile.html?token=${encodeURIComponent(myIdCardQrToken)}`, window.location.origin).toString(),
-                width: 180,
-                height: 180,
-                correctLevel: QRCode.CorrectLevel.H
-            });
-            const qrCanvas = qrHolder.querySelector("canvas");
-            if (qrCanvas) {
-                const qrSize = 150;
-                const qrX = (1200 - qrSize) / 2;
-                const qrY = 1430;
-                ctx.fillStyle = "#ffffff";
-                ctx.fillRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
-                ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
-            }
-        }
-        ctx.fillStyle = "#fbfcfe"; ctx.fillRect(x, 1635, w, 130);
-        drawIdCardText(ctx, "Scan QR Code to View Employee Profile", 1680, "22px Arial", "#7b8799", 1050);
-        drawIdCardText(ctx, "PT Putranata Adi Mandiri", 1720, "20px Arial", "#9aa5b5", 1050);
-        ctx.restore();
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-        if (!blob) throw new Error("Gagal membuat file gambar.");
-        const url = URL.createObjectURL(blob), link = document.createElement("a");
-        link.href = url;
-        link.download = "Employee-Profile-" + String(e.nik || e.id || "employee").replace(/[^a-z0-9_-]/gi, "_") + ".png";
-        document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (error) {
-        showToast(error.message || "Gagal mengunduh ID Card.");
-    } finally {
-        button.disabled = false; button.textContent = "Download ID Card (PNG)";
-    }
+$("downloadMyIdCard").addEventListener("click",async()=>{
+ if(!myIdCardEmployee||!currentUser)return;const btn=$("downloadMyIdCard");btn.disabled=true;btn.textContent="Menyiapkan ID Card...";
+ try{
+ const e=myIdCardEmployee,c=document.createElement("canvas"),W=1200,H=757,G=36,M=24,fx=M,bx=M+W+G,y=M;
+ c.width=M*2+W*2+G;c.height=H+M*2;const x=c.getContext("2d"),navy="#172b4d",blue="#3569e8",ink="#24344d",muted="#71809a";
+ x.fillStyle="#edf1f7";x.fillRect(0,0,c.width,c.height);
+ const [logo,photo]=await Promise.all([loadCardImage("/api/public-company-logo").catch(()=>null),e.photoDataUrl?loadCardImage(e.photoDataUrl).catch(()=>null):Promise.resolve(null)]);
+ const card=(xx)=>{x.beginPath();x.roundRect(xx,y,W,H,32);x.fillStyle="#fff";x.fill();x.strokeStyle="#dce4f0";x.stroke();x.save();x.beginPath();x.roundRect(xx,y,W,H,32);x.clip();};
+ const end=()=>x.restore();
+ // FRONT
+ card(fx);x.fillStyle=navy;x.fillRect(fx,y,W,172);x.fillStyle=blue;x.fillRect(fx,y+164,W,8);
+ if(logo){x.fillStyle="#fff";x.beginPath();x.arc(fx+92,y+86,54,0,7);x.fill();x.drawImage(logo,fx+52,y+46,80,80);}
+ drawCardFitText(x,"PT PUTRANATA ADI MANDIRI",fx+174,y+72,960,"bold 34px Arial","#fff");drawCardFitText(x,"EMPLOYEE IDENTIFICATION CARD",fx+174,y+119,940,"22px Arial","#cbd7eb");
+ const px=fx+72,py=y+224,pw=290,ph=390;x.fillStyle="#eaf0ff";x.fillRect(px,py,pw,ph);
+ if(photo){x.save();x.beginPath();x.rect(px,py,pw,ph);x.clip();drawIdCardCover(x,photo,px,py,pw,ph);x.restore();}else drawCardFitText(x,initials(e.name||"HR"),px+pw/2,py+ph/2,240,"bold 78px Arial",blue,"center");
+ const ix=fx+414;drawCardFitText(x,"EMPLOYEE NAME",ix,y+246,650,"bold 19px Arial",muted);drawCardFitText(x,e.name,ix,y+296,690,"bold 43px Arial",ink);x.fillStyle=blue;x.fillRect(ix,y+332,112,7);
+ drawCardFitText(x,"EMPLOYEE ID",ix,y+392,650,"bold 18px Arial",muted);drawCardFitText(x,e.nik,ix,y+432,650,"bold 29px Arial",ink);drawCardFitText(x,"POSITION",ix,y+494,650,"bold 18px Arial",muted);drawCardFitText(x,e.position,ix,y+532,690,"bold 27px Arial",ink);drawCardFitText(x,"DEPARTMENT",ix,y+584,650,"bold 18px Arial",muted);drawCardFitText(x,e.department,ix,y+622,690,"bold 27px Arial",ink);end();
+ // BACK
+ card(bx);x.fillStyle=navy;x.fillRect(bx,y,W,150);x.fillStyle=blue;x.fillRect(bx,y+142,W,8);
+ drawCardFitText(x,"PT PUTRANATA ADI MANDIRI",bx+W/2,y+62,1020,"bold 34px Arial","#fff","center");drawCardFitText(x,"EMPLOYEE PROFILE & VERIFICATION",bx+W/2,y+108,1020,"20px Arial","#cbd7eb","center");
+ if(myIdCardQrToken&&typeof QRCode!=="undefined"){const h=document.createElement("div");new QRCode(h,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:300,height:300,correctLevel:QRCode.CorrectLevel.H});const q=h.querySelector("canvas")||h.querySelector("img");if(q){x.fillStyle="#fff";x.fillRect(bx+447,y+178,306,306);x.drawImage(q,bx+465,y+196,270,270);}}
+ drawCardFitText(x,"SCAN TO VIEW EMPLOYEE PROFILE",bx+W/2,y+532,1000,"bold 25px Arial",ink,"center");drawCardFitText(x,"This QR Code links to the employee's online profile.",bx+W/2,y+574,1000,"20px Arial",muted,"center");
+ x.fillStyle="#f4f7fc";x.fillRect(bx,y+635,W,122);drawCardFitText(x,"PEOPLEDESK  •  HUMAN RESOURCE INFORMATION SYSTEM",bx+W/2,y+686,1080,"bold 18px Arial",navy,"center");drawCardFitText(x,"Please return this card to the company if found.",bx+W/2,y+722,1080,"16px Arial",muted,"center");end();
+ const blob=await new Promise(r=>c.toBlob(r,"image/png"));if(!blob)throw Error("Gagal membuat file gambar.");const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="PeopleDesk-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+"-Front-Back.png";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
+ }catch(err){showToast(err.message||"Gagal mengunduh ID Card.");}finally{btn.disabled=false;btn.textContent="Download ID Card (PNG)";}
 });
-
 // ======================================
 // API CLOUDFLARE WORKER + D1
 // ======================================
