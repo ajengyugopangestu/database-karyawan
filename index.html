@@ -166,25 +166,10 @@
         <div id="myIdCardLoading" class="empty-state">Memuat data ID Card...</div><div id="myIdCardError" class="form-error" role="alert"></div>
         <div id="myIdCardPreview" class="idcard-preview-wrap" hidden>
           <div class="idcard-preview-side"><div class="idcard-preview-label">FRONT SIDE • BAGIAN DEPAN</div>
-            <article class="idcard-preview idcard-front">
-              <header class="idcard-front-header"><img class="idcard-company-logo" src="https://putranataadimandiri.com/images/logo-putranata-small.png" alt="Logo PT Putranata Adi Mandiri"><div class="idcard-brand-copy"><strong>PT PUTRANATA ADI MANDIRI</strong><small>EMPLOYEE IDENTIFICATION</small></div></header>
-              <div class="idcard-front-photo"><span id="myIdCardInitials">HR</span><img id="myIdCardPhoto" alt="Foto karyawan" hidden></div>
-              <div class="idcard-front-identity"><h3 id="myIdCardName">—</h3><div class="idcard-front-rule"></div><strong id="myIdCardPosition">—</strong><span id="myIdCardDepartment">—</span></div>
-              <div class="idcard-front-employee"><span>EMPLOYEE ID</span><strong id="myIdCardNik">—</strong></div>
-              <footer class="idcard-front-company"><strong>PT PUTRANATA ADI MANDIRI</strong><span>Together for a Better Tomorrow</span></footer>
-            </article>
+            <canvas id="myIdCardFrontPreview" class="idcard-preview idcard-preview-rendered" aria-label="Preview ID Card sisi depan"></canvas>
           </div>
           <div class="idcard-preview-side"><div class="idcard-preview-label">BACK SIDE • BAGIAN BELAKANG</div>
-            <article class="idcard-preview idcard-back">
-              <header class="idcard-back-heading"><strong>PT PUTRANATA ADI MANDIRI</strong><em>Together for a Better Tomorrow</em><div></div></header>
-              <div class="idcard-back-details">
-                <div class="idcard-detail-row"><span class="idcard-detail-icon">▣</span><div><small>Division</small><strong id="myIdCardDivision">—</strong></div></div>
-                <div class="idcard-detail-row"><span class="idcard-detail-icon">⌖</span><div><small>Position</small><strong id="myIdCardBackPosition">—</strong></div></div>
-                <div class="idcard-detail-row"><span class="idcard-detail-icon">▦</span><div><small>Office</small><strong id="myIdCardOffice">—</strong></div></div>
-              </div>
-              <div class="idcard-back-qr"><div id="myIdCardQr"></div><strong><span>⌗</span> Scan for Profile</strong></div>
-              <footer class="idcard-back-footer"><strong>PT PUTRANATA ADI MANDIRI</strong><i></i><small>HUMAN RESOURCES</small></footer>
-            </article>
+            <canvas id="myIdCardBackPreview" class="idcard-preview idcard-preview-rendered" aria-label="Preview ID Card sisi belakang"></canvas>
           </div>
         </div>
         <p class="id-card-note">Foto, nama, jabatan, departemen, dan Employee ID diambil otomatis dari data akun. QR Code mengarah ke profil karyawan online. Unduhan berisi sisi depan dan belakang.</p>
