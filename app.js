@@ -137,7 +137,7 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   drawCardFitText(ctx,"SCAN FOR PROFILE",bx+340,top+1098,290,"bold 19px Arial","#fff","center");
   drawCardSkyline(ctx,bx,top+1108,W,80);
   ctx.fillStyle=deep;ctx.fillRect(bx,top+1132,W,76);
-  drawCardFitText(ctx,"PeopleDesk  |  HR Information System",bx+W/2,top+1170,620,"bold 18px Arial","#fff","center");
+  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI  |  HUMAN RESOURCES",bx+W/2,top+1170,620,"bold 17px Arial","#fff","center");
   ctx.restore();
   const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Gagal membuat file gambar.");
   const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="PT-Putranata-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
