@@ -755,3 +755,56 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .idcard-back-footer strong{font:800 clamp(8px,.95vw,12px) 'Plus Jakarta Sans'}
 .idcard-back-footer span{font-size:clamp(6px,.7vw,9px);color:#dce9ff;letter-spacing:.5px}
 @media(max-width:760px){.idcard-preview-wrap{grid-template-columns:minmax(0,1fr);max-width:420px}.idcard-preview-label{margin-top:6px}.idcard-front-brand strong{font-size:clamp(12px,3vw,16px)}.idcard-front-brand small{font-size:clamp(8px,2vw,11px)}.idcard-front-identity h3{font-size:clamp(20px,5vw,27px)}.idcard-front-identity strong{font-size:clamp(15px,3.5vw,19px)}.idcard-front-identity span{font-size:clamp(12px,3vw,15px)}.idcard-front-employee span{font-size:clamp(10px,2.5vw,13px)}.idcard-front-employee strong{font-size:clamp(16px,4vw,20px)}.idcard-front-company strong{font-size:clamp(12px,3vw,16px)}.idcard-front-company span{font-size:clamp(10px,2.5vw,13px)}.idcard-back-heading strong{font-size:clamp(16px,4vw,21px)}.idcard-back-heading em{font-size:clamp(12px,3vw,16px)}.idcard-detail-row small{font-size:clamp(11px,2.8vw,14px)}.idcard-detail-row strong{font-size:clamp(14px,3.5vw,18px)}.idcard-back-qr canvas,.idcard-back-qr img{width:clamp(105px,28vw,140px)!important;height:clamp(105px,28vw,140px)!important}.idcard-back-qr>strong{font-size:clamp(11px,2.8vw,14px)}}
+
+/* Reference-matched PeopleDesk ID card — front and back side by side */
+.idcard-preview-wrap{width:min(100%,1120px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+.idcard-preview-side{display:flex;flex-direction:column;gap:9px;min-width:0}
+.idcard-preview-label{font-size:10px;letter-spacing:1.4px;font-weight:800;color:#8490a5;padding:2px}
+.idcard-preview{width:100%;aspect-ratio:680/1180;position:relative;overflow:hidden;border-radius:30px;box-shadow:0 15px 35px #0a204322;border:1px solid #dce4f0;color:#102653}
+.idcard-front{background:#f8faff}
+.idcard-front:before{content:"";position:absolute;left:-18%;top:30%;width:140%;height:15%;background:#087cf0;transform:rotate(-17deg);border-radius:50%;z-index:0}
+.idcard-front:after{content:"";position:absolute;left:-10%;bottom:9%;width:130%;height:17%;background:#092653;transform:rotate(-10deg);border-radius:50%;z-index:0}
+.idcard-front-header{position:absolute;z-index:2;top:6%;left:9%;right:7%;display:flex;align-items:center;gap:12px;color:#fff}
+.idcard-brand-mark{width:18%;aspect-ratio:1;background:#fff;border-radius:18px;display:grid;place-items:center;color:#087cf0;font:bold italic clamp(34px,5vw,58px) Arial;line-height:1}
+.idcard-brand-copy strong{display:block;font:800 clamp(19px,2.35vw,30px) 'Plus Jakarta Sans',sans-serif;letter-spacing:-1px;color:#fff}
+.idcard-brand-copy strong span,.idcard-back-footer strong span{color:#2998ff}
+.idcard-brand-copy small{display:block;font-size:clamp(11px,1.2vw,15px);color:#e2ebff;margin-top:3px}
+.idcard-front-photo{position:absolute;z-index:2;top:20%;left:25%;width:50%;height:34%;background:#e8edf7;border:9px solid #fff;border-radius:30px;overflow:hidden;display:grid;place-items:center;color:#087cf0;font:800 clamp(40px,6vw,68px) 'Plus Jakarta Sans';box-shadow:0 7px 18px #061f4b12}
+.idcard-front-photo img{width:100%;height:100%;object-fit:cover;object-position:center 20%}
+.idcard-front-photo img[hidden]{display:none}
+.idcard-front-photo span[hidden]{display:none}
+.idcard-front-identity{position:absolute;z-index:2;top:57%;left:6%;right:6%;text-align:center}
+.idcard-front-identity h3{font:800 clamp(19px,2.5vw,32px) 'Plus Jakarta Sans',sans-serif;margin:0 0 10px;color:#102653;overflow-wrap:anywhere}
+.idcard-front-rule{height:3px;width:82%;margin:0 auto 13px;background:#087cf0;border-radius:4px}
+.idcard-front-identity strong{display:block;font:700 clamp(15px,1.75vw,22px) 'Plus Jakarta Sans';color:#102653;overflow-wrap:anywhere}
+.idcard-front-identity span{display:block;font-size:clamp(12px,1.45vw,18px);color:#536687;margin-top:5px;overflow-wrap:anywhere}
+.idcard-front-employee{position:absolute;z-index:2;left:10%;right:10%;bottom:13%;display:flex;flex-direction:column;gap:3px;padding-left:43px}
+.idcard-front-employee:before{content:"▣";position:absolute;left:0;top:2px;color:#0b3679;font-size:28px}
+.idcard-front-employee span{font-size:clamp(11px,1.2vw,15px);color:#243858;text-transform:capitalize}
+.idcard-front-employee strong{font:800 clamp(15px,1.8vw,23px) 'Plus Jakarta Sans';color:#102653;overflow-wrap:anywhere}
+.idcard-front-company{position:absolute;z-index:3;bottom:1.5%;left:4%;right:4%;text-align:center;color:#fff;display:flex;flex-direction:column;gap:4px}
+.idcard-front-company strong{font:800 clamp(13px,1.5vw,19px) 'Plus Jakarta Sans'}
+.idcard-front-company span{font-size:clamp(10px,1.15vw,14px);font-style:italic;color:#e0eaff}
+.idcard-back{background:#f8faff}
+.idcard-back:after{content:"";position:absolute;left:-5%;right:-5%;bottom:10%;height:15%;background:#0b3b81;clip-path:polygon(0 75%,7% 62%,15% 72%,24% 18%,34% 65%,43% 48%,54% 76%,64% 10%,75% 66%,86% 22%,100% 58%,100% 100%,0 100%);opacity:.95}
+.idcard-back-heading{position:absolute;z-index:1;top:0;left:0;right:0;height:23%;background:#092653;color:#fff;text-align:center;padding:8% 4% 0}
+.idcard-back-heading:after{content:"";position:absolute;left:0;right:0;bottom:-18%;height:38%;background:#087cf0;clip-path:ellipse(80% 56% at 23% 0%)}
+.idcard-back-heading strong{font:800 clamp(17px,2vw,26px) 'Plus Jakarta Sans';display:block;position:relative;z-index:1}
+.idcard-back-heading em{display:block;font-size:clamp(12px,1.4vw,18px);margin-top:5px;color:#e0eaff;position:relative;z-index:1}
+.idcard-back-heading div{height:1px;background:#9db2d1;width:75%;margin:6% auto 0;position:relative;z-index:1}
+.idcard-back-details{position:absolute;z-index:2;top:27%;left:8%;right:6%;display:flex;flex-direction:column;gap:5.5%}
+.idcard-detail-row{display:flex;align-items:center;gap:13px;min-height:42px}
+.idcard-detail-icon{width:42px;height:42px;flex:0 0 42px;border-radius:50%;background:#0757c7;color:#fff;display:grid;place-items:center;font-size:21px;font-weight:800}
+.idcard-detail-row:nth-child(2) .idcard-detail-icon{background:#092653}
+.idcard-detail-row small{display:block;font-size:clamp(11px,1.15vw,15px);color:#263858}
+.idcard-detail-row strong{display:block;font:700 clamp(14px,1.55vw,20px) 'Plus Jakarta Sans';color:#101f40;overflow-wrap:anywhere}
+.idcard-back-qr{position:absolute;z-index:2;top:57%;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:9px}
+.idcard-back-qr>div{background:#fff;padding:10px;border-radius:18px;box-shadow:0 4px 18px #10234d14;line-height:0}
+.idcard-back-qr canvas,.idcard-back-qr img{width:clamp(100px,13vw,158px)!important;height:clamp(100px,13vw,158px)!important;image-rendering:pixelated}
+.idcard-back-qr>strong{background:#0b3b81;color:#fff;border-radius:24px;padding:8px 20px;font-size:clamp(11px,1.2vw,15px);font-weight:700;display:flex;align-items:center;gap:8px;text-transform:capitalize}
+.idcard-back-qr>strong span{font-size:18px}
+.idcard-back-footer{position:absolute;z-index:3;bottom:0;left:0;right:0;height:10%;background:#092653;color:#fff;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:14px}
+.idcard-back-footer strong{font:800 clamp(14px,1.6vw,20px) 'Plus Jakarta Sans';font-style:italic}
+.idcard-back-footer i{height:55%;width:1px;background:#a9bbd5}
+.idcard-back-footer small{font-size:clamp(10px,1.15vw,15px);color:#fff}
+@media(max-width:760px){.idcard-preview-wrap{grid-template-columns:minmax(0,1fr);max-width:440px}.idcard-preview{border-radius:24px}.idcard-brand-copy strong{font-size:clamp(26px,6vw,34px)}.idcard-brand-copy small{font-size:clamp(14px,3vw,18px)}.idcard-front-identity h3{font-size:clamp(24px,5.5vw,32px)}.idcard-front-identity strong{font-size:clamp(18px,4vw,24px)}.idcard-front-identity span{font-size:clamp(15px,3.5vw,19px)}.idcard-front-employee span{font-size:clamp(14px,3vw,17px)}.idcard-front-employee strong{font-size:clamp(18px,4vw,24px)}.idcard-front-company strong{font-size:clamp(16px,3.5vw,21px)}.idcard-front-company span{font-size:clamp(13px,3vw,17px)}.idcard-back-heading strong{font-size:clamp(22px,5vw,29px)}.idcard-back-heading em{font-size:clamp(16px,3.5vw,20px)}.idcard-detail-row small{font-size:clamp(14px,3vw,17px)}.idcard-detail-row strong{font-size:clamp(18px,4vw,23px)}.idcard-back-qr canvas,.idcard-back-qr img{width:clamp(130px,32vw,170px)!important;height:clamp(130px,32vw,170px)!important}.idcard-back-footer strong{font-size:clamp(18px,4vw,22px)}.idcard-back-footer small{font-size:clamp(13px,3vw,17px)}}
