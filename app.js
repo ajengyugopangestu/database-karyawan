@@ -72,13 +72,7 @@ async function loadMyIdCard(){
  $("myIdCardLoading").hidden=false;$("myIdCardError").textContent="";$("myIdCardPreview").hidden=true;$("downloadMyIdCard").disabled=true;
  try{
   const r=await apiRequest("/api/my-id-card",{method:"GET"});myIdCardEmployee=r.employee;myIdCardQrToken=r.employee.qrToken||"";const e=myIdCardEmployee;
-  $("myIdCardName").textContent=e.name||"—";$("myIdCardNik").textContent=e.nik||"—";$("myIdCardPosition").textContent=e.position||"—";$("myIdCardDepartment").textContent=e.department||"—";
-  $("myIdCardDivision").textContent=e.division||e.department||"—";$("myIdCardBackPosition").textContent=e.position||"—";$("myIdCardOffice").textContent=e.office||"—";
-  $("myIdCardInitials").textContent=initials(e.name||"HR");
-  const p=$("myIdCardPhoto");p.hidden=true;$("myIdCardInitials").hidden=false;myIdCardPhotoReady=false;
-  p.onload=()=>{myIdCardPhotoReady=true;p.hidden=false;$("myIdCardInitials").hidden=true;};
-  p.onerror=()=>{myIdCardPhotoReady=false;p.hidden=true;$("myIdCardInitials").hidden=false;};
-  p.removeAttribute("src");if(e.photoDataUrl)p.src=e.photoDataUrl;
+  // Preview now renders directly from the employee record into the same canvases used by PNG export.
   $("myIdCardLoading").hidden=true;$("myIdCardPreview").hidden=false;
   $("downloadMyIdCard").disabled=false;
   setTimeout(()=>{myIdCardPreviewOnly=true;$("downloadMyIdCard").click();},80);
