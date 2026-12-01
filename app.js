@@ -79,8 +79,7 @@ async function loadMyIdCard(){
   p.onload=()=>{myIdCardPhotoReady=true;p.hidden=false;$("myIdCardInitials").hidden=true;};
   p.onerror=()=>{myIdCardPhotoReady=false;p.hidden=true;$("myIdCardInitials").hidden=false;};
   p.removeAttribute("src");if(e.photoDataUrl)p.src=e.photoDataUrl;
-  $("myIdCardLoading").hidden=true;$("myIdCardPreview").hidden=false;const q=$("myIdCardQr");q.innerHTML="";
-  if(myIdCardQrToken&&typeof QRCode!=="undefined")new QRCode(q,{text:new URL("/profile.html?token="+encodeURIComponent(myIdCardQrToken),location.origin).toString(),width:220,height:220,correctLevel:QRCode.CorrectLevel.H});
+  $("myIdCardLoading").hidden=true;$("myIdCardPreview").hidden=false;
   $("downloadMyIdCard").disabled=false;
   setTimeout(()=>{myIdCardPreviewOnly=true;$("downloadMyIdCard").click();},80);
  }catch(err){showMyIdCardError(err.message||"Gagal memuat ID Card.");}
