@@ -37,6 +37,7 @@ function showMyIdCardError(message) {
 function loadCardImage(src) {
     return new Promise((resolve, reject) => {
         const img = new Image();
+        img.crossOrigin = "anonymous";
         img.onload = () => resolve(img);
         img.onerror = () => reject(new Error("Gambar tidak dapat dimuat."));
         img.src = src;
