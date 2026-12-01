@@ -682,18 +682,30 @@ async function handleApi(request, env) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       employee_id INTEGER NOT NULL,
       token_hash TEXT NOT NULL UNIQUE,
+      token_value TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
     )`).run();
-    // Satu QR aktif per karyawan; kunjungan ID Card menerbitkan tautan baru
-    // dan otomatis mencabut QR lama agar tautan tidak menumpuk.
-    await env.DB.prepare(
-      "DELETE FROM employee_qr_tokens WHERE employee_id = ?"
-    ).bind(matches[0].id).run();
-    const qrToken = base64url(crypto.getRandomValues(new Uint8Array(32)));
-    await env.DB.prepare(
-      "INSERT INTO employee_qr_tokens (employee_id, token_hash) VALUES (?, ?)"
-    ).bind(matches[0].id, await sha256(qrToken)).run();
+    // Migrasi aman untuk tabel QR yang sudah ada: tambahkan kolom token_value
+    // tanpa menghapus atau mengubah hash token lama.
+    try {
+      await env.DB.prepare("ALTER TABLE employee_qr_tokens ADD COLUMN token_value TEXT").run();
+    } catch (error) {
+      // Kolom sudah tersedia pada database yang telah dimigrasikan.
+    }
+
+    // Gunakan kembali token terbaru agar QR pada ID Card tidak berubah setiap dibuka.
+    const existingQr = await env.DB.prepare(
+      "SELECT token_value FROM employee_qr_tokens WHERE employee_id = ? AND token_value IS NOT NULL ORDER BY id DESC LIMIT 1"
+    ).bind(matches[0].id).first();
+
+    let qrToken = existingQr?.token_value || "";
+    if (!qrToken) {
+      qrToken = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      await env.DB.prepare(
+        "INSERT INTO employee_qr_tokens (employee_id, token_hash, token_value) VALUES (?, ?, ?)"
+      ).bind(matches[0].id, await sha256(qrToken), qrToken).run();
+    }
     employee.qrToken = qrToken;
 
     return json({ success: true, employee });
@@ -727,6 +739,7 @@ async function handleApi(request, env) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       employee_id INTEGER NOT NULL,
       token_hash TEXT NOT NULL UNIQUE,
+      token_value TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
     )`).run();
@@ -833,22 +846,25 @@ async function handleApi(request, env) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       employee_id INTEGER NOT NULL,
       token_hash TEXT NOT NULL UNIQUE,
+      token_value TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
     )`).run();
 
-    // QR baru menggantikan seluruh tautan lama milik karyawan ini.
-    await env.DB.prepare(
-      "DELETE FROM employee_qr_tokens WHERE employee_id = ?"
-    ).bind(employeeId).run();
+    // Migrasi aman untuk database lama; token QR sebelumnya tetap dipertahankan.
+    try {
+      await env.DB.prepare("ALTER TABLE employee_qr_tokens ADD COLUMN token_value TEXT").run();
+    } catch (error) {
+      // Kolom sudah tersedia.
+    }
 
     const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
     const publicToken = base64url(tokenBytes);
     await env.DB.prepare(
-      "INSERT INTO employee_qr_tokens (employee_id, token_hash) VALUES (?, ?)"
-    ).bind(employeeId, await sha256(publicToken)).run();
+      "INSERT INTO employee_qr_tokens (employee_id, token_hash, token_value) VALUES (?, ?, ?)"
+    ).bind(employeeId, await sha256(publicToken), publicToken).run();
 
-    return json({ success: true, token: publicToken, message: "QR Code profil berhasil dibuat. Tautan QR sebelumnya sudah tidak berlaku." }, 201);
+    return json({ success: true, token: publicToken, message: "QR Code profil berhasil dibuat. QR Code sebelumnya tetap aktif." }, 201);
   }
 
   // MENONAKTIFKAN SELURUH TAUTAN QR PROFIL KARYAWAN
