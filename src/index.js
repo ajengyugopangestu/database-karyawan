@@ -944,8 +944,16 @@ async function handleApi(request, env) {
     const people = canManage(user)
       ? await env.DB.prepare("SELECT id,name,nik,department,join_date AS joinDate FROM employees ORDER BY name").all()
       : {results:[employee]};
+    // Untuk tahun berjalan, hak cuti dinilai berdasarkan tanggal hari ini
+    // (bukan 31 Desember). Ini mencegah karyawan yang belum genap >1 tahun
+    // menerima kuota lebih awal hanya karena akan memenuhi masa kerja di akhir tahun.
+    const todayJakarta = jakartaDateTime().date;
+    const currentYear = todayJakarta.slice(0, 4);
+    const eligibilityDate = year < currentYear
+      ? new Date(year + "-12-31T00:00:00Z")
+      : new Date(todayJakarta + "T00:00:00Z");
     const balances = people.results.map(person => {
-      const eligible = hasCompletedOneYear(person.joinDate, new Date(year+"-12-31T00:00:00Z"));
+      const eligible = hasCompletedOneYear(person.joinDate, eligibilityDate);
       const personRows = all.filter(x=>Number(x.employee_id)===Number(person.id));
       const approved = personRows.filter(x=>x.status==="approved").reduce((n,x)=>n+Number(x.days),0);
       const pending = personRows.filter(x=>x.status==="pending").reduce((n,x)=>n+Number(x.days),0);
@@ -1000,6 +1008,11 @@ async function handleApi(request, env) {
     if(!item)return json({success:false,message:"Pengajuan cuti tidak ditemukan."},404);
     if(item.status!=="pending")return json({success:false,message:"Pengajuan ini sudah diproses sebelumnya."},409);
     if(status==="approved"){
+      // Validasi ulang saat persetujuan agar pengajuan lama/tidak valid
+      // tidak dapat disetujui sebelum karyawan memenuhi masa kerja >1 tahun.
+      const employee=await env.DB.prepare("SELECT join_date FROM employees WHERE id=?").bind(item.employee_id).first();
+      if(!employee || !hasCompletedOneYear(employee.join_date,new Date(item.start_date+"T00:00:00Z")))
+        return json({success:false,message:"Pengajuan tidak dapat disetujui karena karyawan belum memenuhi masa kerja lebih dari 1 tahun pada tanggal mulai cuti."},403);
       const used=await env.DB.prepare("SELECT COALESCE(SUM(days),0) AS total FROM leave_requests WHERE employee_id=? AND substr(start_date,1,4)=? AND status IN ('approved','pending') AND id!=?").bind(item.employee_id,item.start_date.slice(0,4),item.id).first();
       if(Number(used.total)+Number(item.days)>12)return json({success:false,message:"Kuota cuti tahunan karyawan tidak mencukupi untuk persetujuan ini."},400);
     }
