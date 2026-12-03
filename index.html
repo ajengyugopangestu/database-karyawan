@@ -23,7 +23,39 @@
         <div class="login-error" id="loginError" role="alert"></div>
         <button class="btn btn-primary login-submit" id="loginSubmit" type="submit">Masuk ke Database Karyawan</button>
       </form>
+      <div class="login-recovery-link"><a href="#" id="forgotPasswordLink">Lupa password?</a></div>
       <div class="login-foot">Akses terbatas untuk pengguna terdaftar.</div>
+    </div>
+  </section>
+
+  <section class="login-screen" id="recoveryScreen" hidden>
+    <div class="login-card">
+      <div class="brand login-brand"><img class="brand-logo" src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><div><strong>PeopleDesk</strong><small>Pemulihan Akun</small></div></div>
+      <div class="eyebrow">ACCOUNT RECOVERY</div>
+      <div id="requestResetView">
+        <h1>Lupa password?</h1>
+        <p class="login-description">Masukkan email pemulihan yang terdaftar pada akun Anda. Tautan reset berlaku selama 15 menit.</p>
+        <form id="requestResetForm">
+          <label for="recoveryEmail">Email terdaftar</label>
+          <input id="recoveryEmail" type="email" autocomplete="email" required maxlength="254" placeholder="nama@perusahaan.com">
+          <div class="login-error" id="requestResetMessage" role="status"></div>
+          <button class="btn btn-primary login-submit" id="requestResetButton" type="submit">Kirim Tautan Reset</button>
+        </form>
+      </div>
+      <div id="completeResetView" hidden>
+        <h1>Buat password baru</h1>
+        <p class="login-description">Gunakan password baru minimal 8 karakter.</p>
+        <form id="completeResetForm">
+          <input type="hidden" id="resetToken">
+          <label for="newResetPassword">Password baru</label>
+          <input id="newResetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Minimal 8 karakter">
+          <label for="confirmResetPassword">Konfirmasi password</label>
+          <input id="confirmResetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Ulangi password baru">
+          <div class="login-error" id="completeResetMessage" role="alert"></div>
+          <button class="btn btn-primary login-submit" id="completeResetButton" type="submit">Simpan Password Baru</button>
+        </form>
+      </div>
+      <div class="login-recovery-link"><a href="/" id="backToLoginLink">Kembali ke Login</a></div>
     </div>
   </section>
   <aside class="sidebar" id="sidebar">
@@ -244,7 +276,7 @@
         </div>
         <div class="table-wrap">
           <table class="user-table">
-            <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Nama</th><th>Username</th><th>Email Pemulihan</th><th>Role</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody id="userTable"></tbody>
           </table>
         </div>
@@ -364,6 +396,7 @@
         <div class="form-grid">
           <label class="full">Nama Lengkap <b>*</b><input id="accountFullName" required maxlength="100" placeholder="Nama lengkap pengguna"></label>
           <label class="full">Username <b>*</b><input id="accountUsername" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._-]+" placeholder="Contoh: nama.user"></label>
+          <label class="full">Email Pemulihan <b>*</b><input id="accountEmail" type="email" required maxlength="254" autocomplete="email" placeholder="nama@perusahaan.com"><small class="field-hint">Email ini digunakan untuk menerima tautan reset password.</small></label>
           <label class="full">Password <b>*</b><input id="accountPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Minimal 6 karakter"><small id="passwordHint" class="field-hint">Gunakan minimal 6 karakter.</small></label>
           <label>Role Pengguna <b>*</b><select id="accountRole" required><option value="user">User</option><option value="hr">HR</option><option value="admin">Admin</option></select></label>
           <label class="account-active-field">Status Akun<select id="accountActive"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></label>
@@ -377,6 +410,7 @@
  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
  <script src="app.js"></script>
+ <script src="auth-recovery.js"></script>
  <script src="modules.js"></script>
  <script src="attendance.js"></script>
  <script src="leave.js"></script>
