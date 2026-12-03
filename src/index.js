@@ -555,6 +555,7 @@ async function handleApi(request, env) {
 
   // MEMBUAT ADMIN PERTAMA
   if (path === "/api/setup-admin" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
     if (!env.BOOTSTRAP_SECRET) {
       return json({ success: false, message: "Bootstrap secret belum dikonfigurasi." }, 503);
     }
@@ -574,10 +575,11 @@ async function handleApi(request, env) {
 
     const username = String(body.username || "").trim();
     const fullName = String(body.fullName || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 6) {
+        fullName.length < 2 || password.length < 6 || (email && !validEmail(email))) {
       return json({
         success: false,
         message: "Username minimal 3 karakter dan password minimal 6 karakter."
@@ -587,9 +589,9 @@ async function handleApi(request, env) {
     const passwordHash = await hashPassword(password);
 
     await env.DB.prepare(`
-      INSERT INTO users (username, full_name, password_hash, role)
-      VALUES (?, ?, ?, 'admin')
-    `).bind(username, fullName, passwordHash).run();
+      INSERT INTO users (username, full_name, password_hash, role, email)
+      VALUES (?, ?, ?, 'admin', ?)
+    `).bind(username, fullName, passwordHash, email).run();
 
     return json({ success: true, message: "Admin pertama berhasil dibuat." }, 201);
   }
@@ -1282,7 +1284,7 @@ async function handleApi(request, env) {
     }
 
     const result = await env.DB.prepare(`
-      SELECT id, username, full_name, role, is_active
+      SELECT id, username, full_name, email, role, is_active
       FROM users
       ORDER BY full_name COLLATE NOCASE ASC
     `).all();
@@ -1293,6 +1295,7 @@ async function handleApi(request, env) {
         id: String(item.id),
         username: item.username,
         fullName: item.full_name,
+        email: item.email || "",
         role: item.role,
         isActive: Boolean(item.is_active)
       }))
@@ -1308,20 +1311,24 @@ async function handleApi(request, env) {
     const body = await readBody(request);
     const username = String(body?.username || "").trim();
     const fullName = String(body?.fullName || "").trim();
+    const email = String(body?.email || "").trim().toLowerCase();
     const password = String(body?.password || "");
     const role = String(body?.role || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 6 ||
+        fullName.length < 2 || password.length < 6 || !validEmail(email) ||
         !["admin", "hr", "user"].includes(role)) {
       return json({ success: false, message: "Username harus 3–40 karakter, nama minimal 2 karakter, password minimal 6 karakter, dan role harus valid." }, 400);
     }
 
+    const emailUsed = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? LIMIT 1").bind(email).first();
+    if (emailUsed) return json({ success: false, message: "Email sudah digunakan oleh akun lain." }, 409);
+
     try {
       await env.DB.prepare(`
-        INSERT INTO users (username, full_name, password_hash, role)
-        VALUES (?, ?, ?, ?)
-      `).bind(username, fullName, await hashPassword(password), role).run();
+        INSERT INTO users (username, full_name, password_hash, role, email)
+        VALUES (?, ?, ?, ?, ?)
+      `).bind(username, fullName, await hashPassword(password), role, email).run();
 
       return json({ success: true, message: "Akun berhasil dibuat." }, 201);
     } catch (error) {
@@ -1343,11 +1350,12 @@ async function handleApi(request, env) {
     const body = await readBody(request);
     const fullName = String(body?.fullName || "").trim();
     const username = String(body?.username || "").trim();
+    const email = String(body?.email || "").trim().toLowerCase();
     const role = String(body?.role || "");
     const isActive = body?.isActive === true;
     const password = String(body?.password || "");
 
-    if (fullName.length < 2 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !["admin", "hr", "user"].includes(role) ||
+    if (fullName.length < 2 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !validEmail(email) || !["admin", "hr", "user"].includes(role) ||
         (password && password.length < 6) ||
         typeof body?.isActive !== "boolean") {
       return json({ success: false, message: "Data akun tidak valid. Username harus 3–40 karakter dan password baru minimal 6 karakter." }, 400);
@@ -1363,6 +1371,9 @@ async function handleApi(request, env) {
       return json({ success: false, message: "Anda tidak dapat menonaktifkan akun sendiri atau mengubah role Admin milik sendiri." }, 400);
     }
 
+    const emailUsed = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND id <> ? LIMIT 1").bind(email, targetId).first();
+    if (emailUsed) return json({ success: false, message: "Email sudah digunakan oleh akun lain." }, 409);
+
     const removesAdmin = target.role === "admin" && (role !== "admin" || !isActive);
     if (removesAdmin && target.is_active) {
       const count = await env.DB.prepare(
@@ -1376,14 +1387,14 @@ async function handleApi(request, env) {
     try {
       if (password) {
         await env.DB.prepare(`
-          UPDATE users SET username = ?, full_name = ?, role = ?, is_active = ?, password_hash = ?
+          UPDATE users SET username = ?, full_name = ?, email = ?, role = ?, is_active = ?, password_hash = ?
           WHERE id = ?
-        `).bind(username, fullName, role, isActive ? 1 : 0, await hashPassword(password), targetId).run();
+        `).bind(username, fullName, email, role, isActive ? 1 : 0, await hashPassword(password), targetId).run();
       } else {
         await env.DB.prepare(`
-          UPDATE users SET username = ?, full_name = ?, role = ?, is_active = ?
+          UPDATE users SET username = ?, full_name = ?, email = ?, role = ?, is_active = ?
           WHERE id = ?
-        `).bind(username, fullName, role, isActive ? 1 : 0, targetId).run();
+        `).bind(username, fullName, email, role, isActive ? 1 : 0, targetId).run();
       }
     } catch (error) {
       if (String(error.message).includes("UNIQUE")) {
