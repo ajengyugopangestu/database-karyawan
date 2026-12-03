@@ -295,19 +295,72 @@ async function ensurePasswordRecoverySchema(env) {
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()) && String(value || "").trim().length <= 254;
 }
-async function sendPasswordResetEmail(env, email, resetUrl) {
+function escapeEmailHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+async function sendPasswordResetEmail(env, email, resetUrl, recipientName = "") {
   if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY belum dikonfigurasi.");
   const from = env.RESEND_FROM || "PeopleDesk <onboarding@resend.dev>";
+  const safeName = escapeEmailHtml(recipientName.trim() || "Pengguna PeopleDesk");
+  const safeResetUrl = escapeEmailHtml(resetUrl);
+  const subject = "Permintaan Reset Password PeopleDesk";
+  const html = `<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#f3f6fb;font-family:Arial,Helvetica,sans-serif;color:#26344d">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f3f6fb;padding:32px 12px">
+    <tr><td align="center">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden">
+        <tr><td align="center" style="background-color:#172b4d;padding:28px 24px">
+          <div style="font-size:27px;line-height:1.2;font-weight:700;letter-spacing:.3px;color:#ffffff">PeopleDesk</div>
+          <div style="margin-top:7px;font-size:10px;letter-spacing:2px;color:#dce7ff">HUMAN RESOURCE INFORMATION SYSTEM</div>
+        </td></tr>
+        <tr><td style="padding:36px 34px 24px">
+          <div style="font-size:22px;line-height:1.3;font-weight:700;color:#172b4d">Reset Password</div>
+          <p style="margin:22px 0 10px;font-size:15px;line-height:1.7">Halo <strong>${safeName}</strong>,</p>
+          <p style="margin:0 0 22px;font-size:14px;line-height:1.8;color:#475569">Kami menerima permintaan untuk mengatur ulang kata sandi akun PeopleDesk Anda. Klik tombol di bawah ini untuk membuat kata sandi baru.</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto">
+            <tr><td align="center" bgcolor="#3569e8" style="border-radius:8px">
+              <a href="${safeResetUrl}" style="display:inline-block;padding:14px 26px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;border-radius:8px">Atur Ulang Password</a>
+            </td></tr>
+          </table>
+          <p style="margin:20px 0 0;font-size:12px;line-height:1.7;color:#64748b">Jika tombol tidak dapat dibuka, salin dan tempel tautan berikut ke browser Anda:</p>
+          <p style="margin:7px 0 0;font-size:12px;line-height:1.7;word-break:break-all"><a href="${safeResetUrl}" style="color:#3569e8">${safeResetUrl}</a></p>
+        </td></tr>
+        <tr><td style="padding:0 34px 30px">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f1f5fb;border-radius:9px">
+            <tr><td style="padding:17px 19px">
+              <div style="font-size:13px;font-weight:700;color:#26344d;margin-bottom:8px">Informasi Keamanan</div>
+              <div style="font-size:12px;line-height:1.8;color:#475569">• Tautan berlaku selama <strong>15 menit</strong> sejak email ini dikirim.<br>• Tautan hanya dapat digunakan satu kali.<br>• Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.</div>
+            </td></tr>
+          </table>
+        </td></tr>
+        <tr><td align="center" style="background-color:#f8fafc;border-top:1px solid #e8edf5;padding:20px 24px">
+          <div style="font-size:12px;color:#64748b;line-height:1.7">Email otomatis dari <strong style="color:#172b4d">PeopleDesk</strong>.<br>Mohon tidak membalas email ini.</div>
+          <div style="margin-top:8px;font-size:11px;color:#94a3b8">© ${new Date().getFullYear()} PeopleDesk. All rights reserved.</div>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+  const textBody = `Halo ${recipientName.trim() || "Pengguna PeopleDesk"},
+
+Kami menerima permintaan untuk mengatur ulang kata sandi akun PeopleDesk Anda.
+
+Buka tautan berikut untuk membuat kata sandi baru:
+${resetUrl}
+
+Tautan berlaku selama 15 menit dan hanya dapat digunakan satu kali.
+Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.
+
+Email otomatis dari PeopleDesk. Mohon tidak membalas email ini.`;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject: "Reset Password PeopleDesk",
-      html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#26344d;max-width:560px;margin:auto"><h2 style="color:#172b4d">Reset Password PeopleDesk</h2><p>Kami menerima permintaan untuk mengatur ulang password akun PeopleDesk Anda.</p><p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#3569e8;color:#fff;text-decoration:none;border-radius:8px">Atur Ulang Password</a></p><p>Tautan ini berlaku selama <strong>15 menit</strong> dan hanya dapat digunakan satu kali.</p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p></div>`,
-      text: `Buka tautan berikut dalam 15 menit untuk mengatur ulang password PeopleDesk: ${resetUrl}. Jika Anda tidak meminta reset, abaikan email ini.`
-    })
+    body: JSON.stringify({ from, to: [email], subject, html, text: textBody })
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -500,7 +553,7 @@ async function handleApi(request, env) {
       VALUES (?, ?, ?) ON CONFLICT(attempt_key) DO UPDATE SET attempts=excluded.attempts, window_started_at=excluded.window_started_at`)
       .bind(attemptKey, attempts, windowStarted).run();
     if (attempts > 3) return json({ success: true, message: genericMessage });
-    const matches = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 2").bind(email).all();
+    const matches = await env.DB.prepare("SELECT id, full_name FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 2").bind(email).all();
     if (matches.results.length !== 1) return json({ success: true, message: genericMessage });
     const account = matches.results[0];
     const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -511,7 +564,7 @@ async function handleApi(request, env) {
     const baseUrl = String(env.APP_BASE_URL || url.origin).replace(/\/+$/, "");
     const resetUrl = baseUrl + "/?resetToken=" + encodeURIComponent(token);
     try {
-      await sendPasswordResetEmail(env, email, resetUrl);
+      await sendPasswordResetEmail(env, email, resetUrl, account.full_name || "");
     } catch (error) {
       await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
       console.error("Password recovery email could not be sent:", error.message);
