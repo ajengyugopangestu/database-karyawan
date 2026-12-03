@@ -475,6 +475,71 @@ async function handleApi(request, env) {
     return json({ success: false, message: "Origin tidak diizinkan." }, 403);
   }
 
+
+  // Public password recovery endpoints. Responses do not reveal whether an email exists.
+  if (path === "/api/forgot-password" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
+    const body = await readBody(request);
+    const email = String(body?.email || "").trim().toLowerCase();
+    if (!validEmail(email)) return json({ success: false, message: "Masukkan alamat email yang valid." }, 400);
+    const genericMessage = "Jika email tersebut terdaftar pada akun PeopleDesk, tautan pemulihan akan dikirim. Periksa inbox atau folder spam.";
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const attemptKey = await sha256(ip + "|" + email);
+    const now = Date.now();
+    const previous = await env.DB.prepare("SELECT attempts, window_started_at FROM password_reset_requests WHERE attempt_key = ?").bind(attemptKey).first();
+    const activeWindow = previous && now - Number(previous.window_started_at) < 15 * 60 * 1000;
+    const attempts = activeWindow ? Number(previous.attempts) + 1 : 1;
+    const windowStarted = activeWindow ? Number(previous.window_started_at) : now;
+    await env.DB.prepare(`INSERT INTO password_reset_requests (attempt_key, attempts, window_started_at)
+      VALUES (?, ?, ?) ON CONFLICT(attempt_key) DO UPDATE SET attempts=excluded.attempts, window_started_at=excluded.window_started_at`)
+      .bind(attemptKey, attempts, windowStarted).run();
+    if (attempts > 3) return json({ success: true, message: genericMessage });
+    const matches = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 2").bind(email).all();
+    if (matches.results.length !== 1) return json({ success: true, message: genericMessage });
+    const account = matches.results[0];
+    const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const expiresAt = new Date(now + 15 * 60 * 1000).toISOString();
+    await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
+    await env.DB.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
+      .bind(account.id, await sha256(token), expiresAt).run();
+    const baseUrl = String(env.APP_BASE_URL || url.origin).replace(/\/+$/, "");
+    const resetUrl = baseUrl + "/?resetToken=" + encodeURIComponent(token);
+    try {
+      await sendPasswordResetEmail(env, email, resetUrl);
+    } catch (error) {
+      await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
+      console.error("Password recovery email could not be sent:", error.message);
+      return json({ success: false, message: "Email pemulihan belum dapat dikirim. Silakan hubungi Admin/HR atau periksa konfigurasi layanan email." }, 503);
+    }
+    return json({ success: true, message: genericMessage });
+  }
+
+  if (path === "/api/reset-password" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
+    const body = await readBody(request);
+    const token = String(body?.token || "");
+    const password = String(body?.password || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json({ success: false, message: "Tautan reset password tidak valid atau sudah kedaluwarsa." }, 400);
+    if (password.length < 8 || password.length > 128) return json({ success: false, message: "Password baru harus terdiri dari 8–128 karakter." }, 400);
+    const tokenHash = await sha256(token);
+    const now = new Date().toISOString();
+    const reset = await env.DB.prepare(`SELECT t.id, t.user_id FROM password_reset_tokens t
+      JOIN users u ON u.id = t.user_id
+      WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ? AND u.is_active = 1 LIMIT 1`)
+      .bind(tokenHash, now).first();
+    if (!reset) return json({ success: false, message: "Tautan reset password tidak valid atau sudah kedaluwarsa." }, 400);
+    const consumed = await env.DB.prepare("UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?")
+      .bind(now, reset.id, now).run();
+    if (Number(consumed.meta?.changes || 0) !== 1) return json({ success: false, message: "Tautan reset password sudah digunakan atau kedaluwarsa." }, 400);
+    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), reset.user_id).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(reset.user_id).run();
+    await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? AND id <> ?").bind(reset.user_id, reset.id).run();
+    return json({ success: true, message: "Password berhasil diperbarui. Silakan masuk menggunakan password baru." }, 200, { "Set-Cookie": clearCookie() });
+  }
+
+  // Migrate account email and recovery tables before account-management requests.
+  if (path === "/api/users" || /^\/api\/users\/\d+$/.test(path)) await ensurePasswordRecoverySchema(env);
+
   // STATUS API
   if (path === "/api/health" && method === "GET") {
     const result = await env.DB.prepare(
