@@ -47,14 +47,14 @@ Configure these Cloudflare Worker secrets before enabling email delivery:
 
 - `RESEND_API_KEY` — API key from Resend.
 - `RESEND_FROM` — verified sender, e.g. `PeopleDesk <no-reply@your-verified-domain.com>`. For initial Resend testing only, `PeopleDesk <onboarding@resend.dev>` can be used with the Resend account's permitted recipient.
-- `APP_BASE_URL` — public application origin, e.g. `https://peopledesk.example.com` (no trailing slash).
+- `APP_BASE_URL` — optional public application origin override, e.g. `https://peopledesk.example.com` (no trailing slash). If omitted, the Worker uses the request's origin.
 
 Set secrets from the project directory:
 
 ```bash
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put RESEND_FROM
-npx wrangler secret put APP_BASE_URL
+# Optional, only if the public app URL differs from the Worker request origin\nnpx wrangler secret put APP_BASE_URL
 ```
 
 The Worker automatically adds the `users.email`, `password_reset_tokens`, and `password_reset_requests` structures in D1 without deleting existing records. Reset links expire after 15 minutes, can be used once, and all existing sessions for the account are revoked after a successful reset. New passwords must contain at least 8 characters.
