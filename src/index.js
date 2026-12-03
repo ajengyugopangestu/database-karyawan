@@ -269,7 +269,13 @@ async function ensurePasswordRecoverySchema(env) {
   const columns = await env.DB.prepare("PRAGMA table_info(users)").all();
   const names = new Set((columns.results || []).map(column => column.name));
   if (!names.has("email")) {
-    await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''").run();
+    try {
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''").run();
+    } catch (error) {
+      // Another request may have completed the same first-run migration.
+      const refreshed = await env.DB.prepare("PRAGMA table_info(users)").all();
+      if (!(refreshed.results || []).some(column => column.name === "email")) throw error;
+    }
   }
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -509,7 +515,8 @@ async function handleApi(request, env) {
     } catch (error) {
       await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
       console.error("Password recovery email could not be sent:", error.message);
-      return json({ success: false, message: "Email pemulihan belum dapat dikirim. Silakan hubungi Admin/HR atau periksa konfigurasi layanan email." }, 503);
+      // Keep the public response identical whether the account exists or delivery fails.
+      return json({ success: true, message: genericMessage });
     }
     return json({ success: true, message: genericMessage });
   }
