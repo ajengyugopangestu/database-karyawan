@@ -472,6 +472,7 @@ function renderUsers(users) {
         <tr>
             <td><div class="person-cell"><div class="person-avatar">${escapeHTML(initials(account.fullName))}</div>${escapeHTML(account.fullName)}</div></td>
             <td>${escapeHTML(account.username)}</td>
+            <td>${escapeHTML(account.email || "Belum diatur")}</td>
             <td><span class="role-chip role-${escapeHTML(account.role)}">${escapeHTML(account.role.toUpperCase())}</span></td>
             <td><span class="account-status ${account.isActive ? "is-active" : "is-inactive"}">${account.isActive ? "Aktif" : "Nonaktif"}</span></td>
             <td><div class="actions"><button class="action-btn" data-edit-user="${escapeHTML(account.id)}">Kelola</button><button class="action-btn delete" data-delete-user="${escapeHTML(account.id)}">Hapus</button></div></td>
@@ -487,6 +488,7 @@ function openUserModal(account = null) {
     $("saveUserBtn").textContent = account ? "Simpan Perubahan" : "Buat Akun";
     $("accountFullName").value = account?.fullName || "";
     $("accountUsername").value = account?.username || "";
+    $("accountEmail").value = account?.email || "";
     $("accountUsername").readOnly = false;
     $("accountRole").value = account?.role || "user";
     $("accountActive").value = account?.isActive ? "1" : "0";
@@ -565,6 +567,7 @@ $("userForm").addEventListener("submit", async event => {
     const payload = {
         fullName: $("accountFullName").value.trim(),
         username: $("accountUsername").value.trim(),
+        email: $("accountEmail").value.trim(),
         password,
         role: $("accountRole").value
     };

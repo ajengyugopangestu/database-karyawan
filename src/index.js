@@ -264,6 +264,58 @@ async function createSession(env, userId) {
   return token;
 }
 
+
+async function ensurePasswordRecoverySchema(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(users)").all();
+  const names = new Set((columns.results || []).map(column => column.name));
+  if (!names.has("email")) {
+    try {
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''").run();
+    } catch (error) {
+      // Another request may have completed the same first-run migration.
+      const refreshed = await env.DB.prepare("PRAGMA table_info(users)").all();
+      if (!(refreshed.results || []).some(column => column.name === "email")) throw error;
+    }
+  }
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_requests (
+    attempt_key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    window_started_at INTEGER NOT NULL
+  )`).run();
+}
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()) && String(value || "").trim().length <= 254;
+}
+async function sendPasswordResetEmail(env, email, resetUrl) {
+  if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY belum dikonfigurasi.");
+  const from = env.RESEND_FROM || "PeopleDesk <onboarding@resend.dev>";
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: "Reset Password PeopleDesk",
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#26344d;max-width:560px;margin:auto"><h2 style="color:#172b4d">Reset Password PeopleDesk</h2><p>Kami menerima permintaan untuk mengatur ulang password akun PeopleDesk Anda.</p><p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#3569e8;color:#fff;text-decoration:none;border-radius:8px">Atur Ulang Password</a></p><p>Tautan ini berlaku selama <strong>15 menit</strong> dan hanya dapat digunakan satu kali.</p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p></div>`,
+      text: `Buka tautan berikut dalam 15 menit untuk mengatur ulang password PeopleDesk: ${resetUrl}. Jika Anda tidak meminta reset, abaikan email ini.`
+    })
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Resend email error:", response.status, detail.slice(0, 300));
+    throw new Error("Pengiriman email reset password gagal.");
+  }
+}
+
 async function ensureLoginAttemptsTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS login_attempts (
@@ -429,6 +481,72 @@ async function handleApi(request, env) {
     return json({ success: false, message: "Origin tidak diizinkan." }, 403);
   }
 
+
+  // Public password recovery endpoints. Responses do not reveal whether an email exists.
+  if (path === "/api/forgot-password" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
+    const body = await readBody(request);
+    const email = String(body?.email || "").trim().toLowerCase();
+    if (!validEmail(email)) return json({ success: false, message: "Masukkan alamat email yang valid." }, 400);
+    const genericMessage = "Jika email tersebut terdaftar pada akun PeopleDesk, tautan pemulihan akan dikirim. Periksa inbox atau folder spam.";
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const attemptKey = await sha256(ip + "|" + email);
+    const now = Date.now();
+    const previous = await env.DB.prepare("SELECT attempts, window_started_at FROM password_reset_requests WHERE attempt_key = ?").bind(attemptKey).first();
+    const activeWindow = previous && now - Number(previous.window_started_at) < 15 * 60 * 1000;
+    const attempts = activeWindow ? Number(previous.attempts) + 1 : 1;
+    const windowStarted = activeWindow ? Number(previous.window_started_at) : now;
+    await env.DB.prepare(`INSERT INTO password_reset_requests (attempt_key, attempts, window_started_at)
+      VALUES (?, ?, ?) ON CONFLICT(attempt_key) DO UPDATE SET attempts=excluded.attempts, window_started_at=excluded.window_started_at`)
+      .bind(attemptKey, attempts, windowStarted).run();
+    if (attempts > 3) return json({ success: true, message: genericMessage });
+    const matches = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 2").bind(email).all();
+    if (matches.results.length !== 1) return json({ success: true, message: genericMessage });
+    const account = matches.results[0];
+    const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const expiresAt = new Date(now + 15 * 60 * 1000).toISOString();
+    await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
+    await env.DB.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
+      .bind(account.id, await sha256(token), expiresAt).run();
+    const baseUrl = String(env.APP_BASE_URL || url.origin).replace(/\/+$/, "");
+    const resetUrl = baseUrl + "/?resetToken=" + encodeURIComponent(token);
+    try {
+      await sendPasswordResetEmail(env, email, resetUrl);
+    } catch (error) {
+      await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
+      console.error("Password recovery email could not be sent:", error.message);
+      // Keep the public response identical whether the account exists or delivery fails.
+      return json({ success: true, message: genericMessage });
+    }
+    return json({ success: true, message: genericMessage });
+  }
+
+  if (path === "/api/reset-password" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
+    const body = await readBody(request);
+    const token = String(body?.token || "");
+    const password = String(body?.password || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json({ success: false, message: "Tautan reset password tidak valid atau sudah kedaluwarsa." }, 400);
+    if (password.length < 8 || password.length > 128) return json({ success: false, message: "Password baru harus terdiri dari 8–128 karakter." }, 400);
+    const tokenHash = await sha256(token);
+    const now = new Date().toISOString();
+    const reset = await env.DB.prepare(`SELECT t.id, t.user_id FROM password_reset_tokens t
+      JOIN users u ON u.id = t.user_id
+      WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ? AND u.is_active = 1 LIMIT 1`)
+      .bind(tokenHash, now).first();
+    if (!reset) return json({ success: false, message: "Tautan reset password tidak valid atau sudah kedaluwarsa." }, 400);
+    const consumed = await env.DB.prepare("UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?")
+      .bind(now, reset.id, now).run();
+    if (Number(consumed.meta?.changes || 0) !== 1) return json({ success: false, message: "Tautan reset password sudah digunakan atau kedaluwarsa." }, 400);
+    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), reset.user_id).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(reset.user_id).run();
+    await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? AND id <> ?").bind(reset.user_id, reset.id).run();
+    return json({ success: true, message: "Password berhasil diperbarui. Silakan masuk menggunakan password baru." }, 200, { "Set-Cookie": clearCookie() });
+  }
+
+  // Migrate account email and recovery tables before account-management requests.
+  if (path === "/api/users" || /^\/api\/users\/\d+$/.test(path)) await ensurePasswordRecoverySchema(env);
+
   // STATUS API
   if (path === "/api/health" && method === "GET") {
     const result = await env.DB.prepare(
@@ -442,72 +560,9 @@ async function handleApi(request, env) {
     });
   }
 
-  // RESET PASSWORD ADMIN - TEMPORARY
-  // Hapus blok ini setelah proses reset password selesai.
-  if (path === "/api/reset-admin-password" && method === "POST") {
-    if (!env.ADMIN_RESET_SECRET) {
-      return json({
-        success: false,
-        message: "Reset secret belum dikonfigurasi."
-      }, 503);
-    }
-
-    const providedSecret = request.headers.get("X-Admin-Reset-Secret");
-
-    if (providedSecret !== env.ADMIN_RESET_SECRET) {
-      return json({
-        success: false,
-        message: "Secret tidak valid."
-      }, 403);
-    }
-
-    const body = await readBody(request);
-
-    if (!body || typeof body.password !== "string") {
-      return json({
-        success: false,
-        message: "Password baru tidak valid."
-      }, 400);
-    }
-
-    const newPassword = body.password;
-
-    if (newPassword.length < 6) {
-      return json({
-        success: false,
-        message: "Password minimal 6 karakter."
-      }, 400);
-    }
-
-    const admin = await env.DB.prepare(
-      "SELECT id FROM users WHERE username = ? AND role = 'admin' LIMIT 1"
-    ).bind("admin").first();
-
-    if (!admin) {
-      return json({
-        success: false,
-        message: "Akun admin tidak ditemukan."
-      }, 404);
-    }
-
-    const passwordHash = await hashPassword(newPassword);
-
-    await env.DB.prepare(
-      "UPDATE users SET password_hash = ? WHERE id = ?"
-    ).bind(passwordHash, admin.id).run();
-
-    await env.DB.prepare(
-      "DELETE FROM sessions WHERE user_id = ?"
-    ).bind(admin.id).run();
-
-    return json({
-      success: true,
-      message: "Password admin berhasil direset. Silakan login kembali."
-    });
-  }
-
   // MEMBUAT ADMIN PERTAMA
   if (path === "/api/setup-admin" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
     if (!env.BOOTSTRAP_SECRET) {
       return json({ success: false, message: "Bootstrap secret belum dikonfigurasi." }, 503);
     }
@@ -527,10 +582,11 @@ async function handleApi(request, env) {
 
     const username = String(body.username || "").trim();
     const fullName = String(body.fullName || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 6) {
+        fullName.length < 2 || password.length < 6 || (email && !validEmail(email))) {
       return json({
         success: false,
         message: "Username minimal 3 karakter dan password minimal 6 karakter."
@@ -540,9 +596,9 @@ async function handleApi(request, env) {
     const passwordHash = await hashPassword(password);
 
     await env.DB.prepare(`
-      INSERT INTO users (username, full_name, password_hash, role)
-      VALUES (?, ?, ?, 'admin')
-    `).bind(username, fullName, passwordHash).run();
+      INSERT INTO users (username, full_name, password_hash, role, email)
+      VALUES (?, ?, ?, 'admin', ?)
+    `).bind(username, fullName, passwordHash, email).run();
 
     return json({ success: true, message: "Admin pertama berhasil dibuat." }, 201);
   }
@@ -1235,7 +1291,7 @@ async function handleApi(request, env) {
     }
 
     const result = await env.DB.prepare(`
-      SELECT id, username, full_name, role, is_active
+      SELECT id, username, full_name, email, role, is_active
       FROM users
       ORDER BY full_name COLLATE NOCASE ASC
     `).all();
@@ -1246,6 +1302,7 @@ async function handleApi(request, env) {
         id: String(item.id),
         username: item.username,
         fullName: item.full_name,
+        email: item.email || "",
         role: item.role,
         isActive: Boolean(item.is_active)
       }))
@@ -1261,20 +1318,24 @@ async function handleApi(request, env) {
     const body = await readBody(request);
     const username = String(body?.username || "").trim();
     const fullName = String(body?.fullName || "").trim();
+    const email = String(body?.email || "").trim().toLowerCase();
     const password = String(body?.password || "");
     const role = String(body?.role || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 6 ||
+        fullName.length < 2 || password.length < 6 || !validEmail(email) ||
         !["admin", "hr", "user"].includes(role)) {
       return json({ success: false, message: "Username harus 3–40 karakter, nama minimal 2 karakter, password minimal 6 karakter, dan role harus valid." }, 400);
     }
 
+    const emailUsed = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? LIMIT 1").bind(email).first();
+    if (emailUsed) return json({ success: false, message: "Email sudah digunakan oleh akun lain." }, 409);
+
     try {
       await env.DB.prepare(`
-        INSERT INTO users (username, full_name, password_hash, role)
-        VALUES (?, ?, ?, ?)
-      `).bind(username, fullName, await hashPassword(password), role).run();
+        INSERT INTO users (username, full_name, password_hash, role, email)
+        VALUES (?, ?, ?, ?, ?)
+      `).bind(username, fullName, await hashPassword(password), role, email).run();
 
       return json({ success: true, message: "Akun berhasil dibuat." }, 201);
     } catch (error) {
@@ -1296,11 +1357,12 @@ async function handleApi(request, env) {
     const body = await readBody(request);
     const fullName = String(body?.fullName || "").trim();
     const username = String(body?.username || "").trim();
+    const email = String(body?.email || "").trim().toLowerCase();
     const role = String(body?.role || "");
     const isActive = body?.isActive === true;
     const password = String(body?.password || "");
 
-    if (fullName.length < 2 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !["admin", "hr", "user"].includes(role) ||
+    if (fullName.length < 2 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !validEmail(email) || !["admin", "hr", "user"].includes(role) ||
         (password && password.length < 6) ||
         typeof body?.isActive !== "boolean") {
       return json({ success: false, message: "Data akun tidak valid. Username harus 3–40 karakter dan password baru minimal 6 karakter." }, 400);
@@ -1316,6 +1378,9 @@ async function handleApi(request, env) {
       return json({ success: false, message: "Anda tidak dapat menonaktifkan akun sendiri atau mengubah role Admin milik sendiri." }, 400);
     }
 
+    const emailUsed = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND id <> ? LIMIT 1").bind(email, targetId).first();
+    if (emailUsed) return json({ success: false, message: "Email sudah digunakan oleh akun lain." }, 409);
+
     const removesAdmin = target.role === "admin" && (role !== "admin" || !isActive);
     if (removesAdmin && target.is_active) {
       const count = await env.DB.prepare(
@@ -1329,14 +1394,14 @@ async function handleApi(request, env) {
     try {
       if (password) {
         await env.DB.prepare(`
-          UPDATE users SET username = ?, full_name = ?, role = ?, is_active = ?, password_hash = ?
+          UPDATE users SET username = ?, full_name = ?, email = ?, role = ?, is_active = ?, password_hash = ?
           WHERE id = ?
-        `).bind(username, fullName, role, isActive ? 1 : 0, await hashPassword(password), targetId).run();
+        `).bind(username, fullName, email, role, isActive ? 1 : 0, await hashPassword(password), targetId).run();
       } else {
         await env.DB.prepare(`
-          UPDATE users SET username = ?, full_name = ?, role = ?, is_active = ?
+          UPDATE users SET username = ?, full_name = ?, email = ?, role = ?, is_active = ?
           WHERE id = ?
-        `).bind(username, fullName, role, isActive ? 1 : 0, targetId).run();
+        `).bind(username, fullName, email, role, isActive ? 1 : 0, targetId).run();
       }
     } catch (error) {
       if (String(error.message).includes("UNIQUE")) {
