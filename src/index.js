@@ -264,6 +264,52 @@ async function createSession(env, userId) {
   return token;
 }
 
+
+async function ensurePasswordRecoverySchema(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(users)").all();
+  const names = new Set((columns.results || []).map(column => column.name));
+  if (!names.has("email")) {
+    await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''").run();
+  }
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_requests (
+    attempt_key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    window_started_at INTEGER NOT NULL
+  )`).run();
+}
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()) && String(value || "").trim().length <= 254;
+}
+async function sendPasswordResetEmail(env, email, resetUrl) {
+  if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY belum dikonfigurasi.");
+  const from = env.RESEND_FROM || "PeopleDesk <onboarding@resend.dev>";
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject: "Reset Password PeopleDesk",
+      html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#26344d;max-width:560px;margin:auto"><h2 style="color:#172b4d">Reset Password PeopleDesk</h2><p>Kami menerima permintaan untuk mengatur ulang password akun PeopleDesk Anda.</p><p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#3569e8;color:#fff;text-decoration:none;border-radius:8px">Atur Ulang Password</a></p><p>Tautan ini berlaku selama <strong>15 menit</strong> dan hanya dapat digunakan satu kali.</p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p></div>`,
+      text: `Buka tautan berikut dalam 15 menit untuk mengatur ulang password PeopleDesk: ${resetUrl}. Jika Anda tidak meminta reset, abaikan email ini.`
+    })
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Resend email error:", response.status, detail.slice(0, 300));
+    throw new Error("Pengiriman email reset password gagal.");
+  }
+}
+
 async function ensureLoginAttemptsTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS login_attempts (
@@ -439,70 +485,6 @@ async function handleApi(request, env) {
       success: true,
       message: "PeopleDesk API terhubung ke D1",
       tables: result.results
-    });
-  }
-
-  // RESET PASSWORD ADMIN - TEMPORARY
-  // Hapus blok ini setelah proses reset password selesai.
-  if (path === "/api/reset-admin-password" && method === "POST") {
-    if (!env.ADMIN_RESET_SECRET) {
-      return json({
-        success: false,
-        message: "Reset secret belum dikonfigurasi."
-      }, 503);
-    }
-
-    const providedSecret = request.headers.get("X-Admin-Reset-Secret");
-
-    if (providedSecret !== env.ADMIN_RESET_SECRET) {
-      return json({
-        success: false,
-        message: "Secret tidak valid."
-      }, 403);
-    }
-
-    const body = await readBody(request);
-
-    if (!body || typeof body.password !== "string") {
-      return json({
-        success: false,
-        message: "Password baru tidak valid."
-      }, 400);
-    }
-
-    const newPassword = body.password;
-
-    if (newPassword.length < 6) {
-      return json({
-        success: false,
-        message: "Password minimal 6 karakter."
-      }, 400);
-    }
-
-    const admin = await env.DB.prepare(
-      "SELECT id FROM users WHERE username = ? AND role = 'admin' LIMIT 1"
-    ).bind("admin").first();
-
-    if (!admin) {
-      return json({
-        success: false,
-        message: "Akun admin tidak ditemukan."
-      }, 404);
-    }
-
-    const passwordHash = await hashPassword(newPassword);
-
-    await env.DB.prepare(
-      "UPDATE users SET password_hash = ? WHERE id = ?"
-    ).bind(passwordHash, admin.id).run();
-
-    await env.DB.prepare(
-      "DELETE FROM sessions WHERE user_id = ?"
-    ).bind(admin.id).run();
-
-    return json({
-      success: true,
-      message: "Password admin berhasil direset. Silakan login kembali."
     });
   }
 
