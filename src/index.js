@@ -442,67 +442,44 @@ async function handleApi(request, env) {
     });
   }
 
-  // RESET PASSWORD ADMIN - TEMPORARY
-  // Hapus blok ini setelah proses reset password selesai.
+  // PEMULIHAN PASSWORD ADMIN DARURAT
+  // Memerlukan Worker Secret ADMIN_RESET_SECRET yang hanya diketahui pengelola.
   if (path === "/api/reset-admin-password" && method === "POST") {
     if (!env.ADMIN_RESET_SECRET) {
-      return json({
-        success: false,
-        message: "Reset secret belum dikonfigurasi."
-      }, 503);
+      return json({ success: false, message: "Fitur pemulihan belum dikonfigurasi oleh pengelola." }, 503);
     }
 
-    const providedSecret = request.headers.get("X-Admin-Reset-Secret");
-
-    if (providedSecret !== env.ADMIN_RESET_SECRET) {
-      return json({
-        success: false,
-        message: "Secret tidak valid."
-      }, 403);
+    const providedSecret = request.headers.get("X-Admin-Reset-Secret") || "";
+    if (providedSecret.length !== env.ADMIN_RESET_SECRET.length ||
+        providedSecret !== env.ADMIN_RESET_SECRET) {
+      return json({ success: false, message: "Kode pemulihan tidak valid." }, 403);
     }
 
     const body = await readBody(request);
+    const username = String(body?.username || "").trim();
+    const newPassword = String(body?.password || "");
 
-    if (!body || typeof body.password !== "string") {
-      return json({
-        success: false,
-        message: "Password baru tidak valid."
-      }, 400);
-    }
-
-    const newPassword = body.password;
-
-    if (newPassword.length < 6) {
-      return json({
-        success: false,
-        message: "Password minimal 6 karakter."
-      }, 400);
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
+        newPassword.length < 10 || newPassword.length > 256) {
+      return json({ success: false, message: "Username tidak valid atau password baru kurang dari 10 karakter." }, 400);
     }
 
     const admin = await env.DB.prepare(
-      "SELECT id FROM users WHERE username = ? AND role = 'admin' LIMIT 1"
-    ).bind("admin").first();
+      "SELECT id FROM users WHERE username = ? AND role = 'admin' AND is_active = 1 LIMIT 1"
+    ).bind(username).first();
 
     if (!admin) {
-      return json({
-        success: false,
-        message: "Akun admin tidak ditemukan."
-      }, 404);
+      return json({ success: false, message: "Akun Admin aktif tidak ditemukan." }, 404);
     }
 
     const passwordHash = await hashPassword(newPassword);
-
-    await env.DB.prepare(
-      "UPDATE users SET password_hash = ? WHERE id = ?"
-    ).bind(passwordHash, admin.id).run();
-
-    await env.DB.prepare(
-      "DELETE FROM sessions WHERE user_id = ?"
-    ).bind(admin.id).run();
+    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+      .bind(passwordHash, admin.id).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(admin.id).run();
 
     return json({
       success: true,
-      message: "Password admin berhasil direset. Silakan login kembali."
+      message: "Password Admin berhasil diperbarui. Seluruh sesi lama telah dinonaktifkan. Silakan login kembali."
     });
   }
 
