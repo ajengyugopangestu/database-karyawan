@@ -54,7 +54,8 @@ Set secrets from the project directory:
 ```bash
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put RESEND_FROM
-# Optional, only if the public app URL differs from the Worker request origin\nnpx wrangler secret put APP_BASE_URL
+# Optional, only if the public app URL differs from the Worker request origin
+npx wrangler secret put APP_BASE_URL
 ```
 
 The Worker automatically adds the `users.email`, `password_reset_tokens`, and `password_reset_requests` structures in D1 without deleting existing records. Reset links expire after 15 minutes, can be used once, and all existing sessions for the account are revoked after a successful reset. New passwords must contain at least 8 characters.
