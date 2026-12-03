@@ -319,6 +319,66 @@ $("loginForm").addEventListener("submit", async event => {
     }
 });
 
+$("showRecoveryButton").addEventListener("click", () => {
+    $("loginForm").hidden = true;
+    $("showRecoveryButton").hidden = true;
+    $("recoveryForm").hidden = false;
+    $("loginError").textContent = "";
+    $("recoveryError").textContent = "";
+});
+
+$("backToLoginButton").addEventListener("click", () => {
+    $("recoveryForm").hidden = true;
+    $("loginForm").hidden = false;
+    $("showRecoveryButton").hidden = false;
+    $("recoveryForm").reset();
+    $("recoveryError").textContent = "";
+});
+
+$("recoveryForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = $("recoveryUsername").value.trim();
+    const secret = $("recoverySecret").value;
+    const password = $("recoveryPassword").value;
+    const confirmation = $("recoveryPasswordConfirm").value;
+    $("recoveryError").textContent = "";
+
+    if (password.length < 10) {
+        $("recoveryError").textContent = "Password baru minimal 10 karakter.";
+        return;
+    }
+    if (password !== confirmation) {
+        $("recoveryError").textContent = "Konfirmasi password tidak sama.";
+        return;
+    }
+
+    const button = $("recoverySubmit");
+    button.disabled = true;
+    button.textContent = "Memproses...";
+    try {
+        const result = await apiRequest("/api/reset-admin-password", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Admin-Reset-Secret": secret
+            },
+            body: JSON.stringify({ username, password })
+        });
+        $("recoveryForm").reset();
+        $("recoveryForm").hidden = true;
+        $("loginForm").hidden = false;
+        $("showRecoveryButton").hidden = false;
+        $("loginUsername").value = username;
+        $("loginError").textContent = result.message || "Password berhasil direset. Silakan login.";
+        $("loginPassword").focus();
+    } catch (error) {
+        $("recoveryError").textContent = error.message || "Pemulihan password gagal.";
+    } finally {
+        button.disabled = false;
+        button.textContent = "Reset Password";
+    }
+});
+
 $("logoutButton").addEventListener("click", async () => {
     stopSessionMonitoring();
     if (birthdayNotificationTimer) clearInterval(birthdayNotificationTimer);
