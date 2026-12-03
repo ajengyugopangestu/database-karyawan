@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#172b4d">
+  <meta name="application-name" content="HRIS PT PAM">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="https://putranataadimandiri.com/images/logo-putranata-small.png">
   <title>Employee Profile | PT Putranata Adi Mandiri</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -107,6 +109,15 @@
       $("loadingState").hidden=true;$("errorState").hidden=true;$("profileContent").hidden=false;
     }
     loadProfile();
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js").catch(error => {
+          console.error("HRIS PT PAM service worker registration failed:", error);
+        });
+      });
+    }
   </script>
 </body>
 </html>

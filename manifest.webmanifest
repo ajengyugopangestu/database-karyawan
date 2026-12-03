@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "HRIS PT PAM",
+  "short_name": "HRIS PT PAM",
+  "description": "Human Resources Information System PT Putranata Adi Mandiri",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f7fb",
+  "theme_color": "#172b4d",
+  "icons": [
+    {
+      "src": "/icons/hris-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/hris-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
