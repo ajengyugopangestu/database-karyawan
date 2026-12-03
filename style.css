@@ -875,3 +875,60 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 #recoveryScreen .login-error{min-height:20px;margin:10px 0;color:#b42318;font-size:13px;line-height:1.5}
 #recoveryScreen .login-submit{width:100%;margin-top:10px}
 #recoveryScreen[hidden],#loginScreen[hidden],#recoveryScreen [hidden]{display:none!important}
+
+
+/* Mobile sidebar: independent, touch-friendly vertical scrolling */
+@media (max-width:700px) {
+  .sidebar {
+    width:min(290px, 86vw);
+    height:100vh;
+    height:100dvh;
+    max-height:100dvh;
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    padding-top:max(20px, env(safe-area-inset-top));
+    padding-bottom:max(24px, env(safe-area-inset-bottom));
+    scrollbar-width:thin;
+    scrollbar-color:#cbd5e1 transparent;
+  }
+
+  .sidebar .brand,
+  .sidebar .nav-label,
+  .sidebar .nav-item,
+  .sidebar .sidebar-note,
+  .sidebar .sidebar-footer {
+    flex-shrink:0;
+  }
+
+  .sidebar .brand {
+    padding-bottom:28px;
+  }
+
+  .sidebar .nav-item {
+    min-height:50px;
+    margin-bottom:5px;
+    padding-top:14px;
+    padding-bottom:14px;
+    touch-action:pan-y;
+  }
+
+  .sidebar .sidebar-note {
+    margin-top:22px;
+  }
+
+  .sidebar .sidebar-footer {
+    margin-top:20px;
+  }
+
+  .sidebar::-webkit-scrollbar {
+    width:5px;
+  }
+
+  .sidebar::-webkit-scrollbar-thumb {
+    background:#cbd5e1;
+    border-radius:10px;
+  }
+}
