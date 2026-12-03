@@ -866,3 +866,12 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .idcard-preview-rendered{display:block;width:100%;height:auto;aspect-ratio:680/1208;object-fit:contain;border-radius:30px;border:1px solid #dce4f0;box-shadow:0 15px 35px #0a204322;background:#f8faff}
 .idcard-preview-side{min-width:0}
 @media(max-width:760px){.idcard-preview-wrap{grid-template-columns:minmax(0,1fr);max-width:440px}.idcard-preview-rendered{border-radius:24px}}
+
+/* PeopleDesk admin password recovery */
+.login-forgot-link,.recovery-back-link{border:0;background:transparent;color:#3569e8;font:600 12px 'DM Sans',sans-serif;cursor:pointer;padding:12px 4px 0;text-align:center}
+.login-forgot-link{display:block;width:100%}
+.recovery-form[hidden],#loginForm[hidden],#showRecoveryButton[hidden]{display:none!important}
+.recovery-heading{font:800 18px 'Plus Jakarta Sans',sans-serif;color:var(--navy);margin:4px 0}
+.recovery-help{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 8px}
+.recovery-back-link{width:100%;padding-top:8px}
+.login-card form.recovery-form{margin-top:8px}
