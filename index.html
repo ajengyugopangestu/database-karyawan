@@ -23,6 +23,22 @@
         <div class="login-error" id="loginError" role="alert"></div>
         <button class="btn btn-primary login-submit" id="loginSubmit" type="submit">Masuk ke Database Karyawan</button>
       </form>
+      <button class="login-forgot-link" id="showRecoveryButton" type="button">Lupa password?</button>
+      <form id="recoveryForm" class="recovery-form" hidden>
+        <div class="recovery-heading">Pemulihan Password Admin</div>
+        <p class="recovery-help">Masukkan username Admin, kode pemulihan dari pengelola PeopleDesk, dan password baru.</p>
+        <label for="recoveryUsername">Username Admin</label>
+        <input id="recoveryUsername" name="username" autocomplete="username" required maxlength="40" placeholder="Masukkan username Admin">
+        <label for="recoverySecret">Kode Pemulihan</label>
+        <input id="recoverySecret" name="secret" type="password" autocomplete="off" required placeholder="Masukkan kode pemulihan">
+        <label for="recoveryPassword">Password Baru</label>
+        <input id="recoveryPassword" name="password" type="password" autocomplete="new-password" minlength="10" required placeholder="Minimal 10 karakter">
+        <label for="recoveryPasswordConfirm">Konfirmasi Password Baru</label>
+        <input id="recoveryPasswordConfirm" name="passwordConfirm" type="password" autocomplete="new-password" minlength="10" required placeholder="Ulangi password baru">
+        <div class="login-error" id="recoveryError" role="alert"></div>
+        <button class="btn btn-primary login-submit" id="recoverySubmit" type="submit">Reset Password</button>
+        <button class="recovery-back-link" id="backToLoginButton" type="button">Kembali ke Login</button>
+      </form>
       <div class="login-foot">Akses terbatas untuk pengguna terdaftar.</div>
     </div>
   </section>
