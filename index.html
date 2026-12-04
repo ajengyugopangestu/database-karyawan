@@ -66,6 +66,7 @@
     <button class="nav-item" data-page="users" data-admin-only><span>♙</span> Manajemen Pengguna</button>
     <button class="nav-item" data-page="audit" data-admin-only><span>◷</span> Audit Log Aktivitas</button>
     <button class="nav-item" data-page="kpi" data-admin-only><span>▥</span> KPI Karyawan</button>
+    <button class="nav-item" data-page="backup" data-admin-only><span>▤</span> Backup & Restore</button>
     <button class="nav-item" data-page="organization"><span>⌘</span> Struktur Organisasi</button>
     <button class="nav-item" data-page="employees"><span>♙</span> Daftar Karyawan</button>
     <button class="nav-item" data-page="departments" data-manage-only><span>▦</span> Departemen & Jabatan</button>
@@ -150,6 +151,20 @@
         <div class="table-wrap"><table><thead><tr><th>Indikator</th><th>Target</th><th>Bobot</th><th>Arah Penilaian</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="kpiIndicatorsTable"><tr><td colspan="6">Belum ada indikator KPI.</td></tr></tbody></table></div>
       </div>
       <div class="notice">Rumus nilai indikator: (Realisasi ÷ Target) × 100 untuk indikator semakin tinggi semakin baik, atau (Target ÷ Realisasi) × 100 untuk indikator semakin rendah semakin baik. Nilai indikator dibatasi maksimal 120; nilai akhir merupakan rata-rata berbobot.</div>
+    </section>
+    <section class="page" id="backupPage" data-admin-only>
+      <div class="welcome"><div><h2>Backup & Restore Database</h2><p>Cadangkan dan pulihkan data PeopleDesk secara manual. Fitur ini hanya tersedia untuk Admin.</p></div></div>
+      <div class="content-card"><div class="card-heading"><h3>Backup Database</h3><p>Unduh salinan data aplikasi dalam format JSON untuk disimpan secara aman.</p></div>
+        <div class="inline-actions"><button class="btn btn-primary" id="createBackupBtn" type="button">⇩ Download Backup</button></div>
+        <p class="settings-note">Backup mencakup akun pengguna, data karyawan, absensi, cuti, KPI, foto, struktur pelaporan, QR token, dan audit log. Sesi login serta data sementara keamanan tidak disertakan.</p>
+      </div>
+      <div class="content-card"><div class="card-heading"><h3>Restore Database</h3><p>Pulihkan data dari file backup PeopleDesk yang sebelumnya diunduh.</p></div>
+        <label for="restoreBackupFile">Pilih File Backup (.json)</label><input id="restoreBackupFile" type="file" accept=".json,application/json">
+        <div class="notice" style="margin-top:14px">Perhatian: restore akan mengganti data aplikasi dengan isi file backup. Akun Admin yang sedang login dan sesi saat ini akan dipertahankan. Pastikan file backup benar.</div>
+        <div class="inline-actions" style="margin-top:16px"><button class="btn btn-danger" id="restoreBackupBtn" type="button" disabled>↻ Restore Database</button></div>
+        <p class="settings-note">File backup berisi hash password akun. Simpan file di lokasi aman dan jangan membagikannya kepada pihak yang tidak berwenang.</p>
+        <div id="backupStatus" class="form-error" role="status" aria-live="polite"></div>
+      </div>
     </section>
     <section class="page" id="organizationPage">
       <div class="welcome">
@@ -418,5 +433,6 @@
  <script src="kpi.js"></script>
  <script src="organization.js"></script>
  <script src="audit.js"></script>
+ <script src="backup.js"></script>
 </body>
 </html>
