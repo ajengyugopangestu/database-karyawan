@@ -707,6 +707,7 @@ async function handleApi(request, env) {
     const blockedUntil = await getLoginBlock(env, attemptKey, now);
     if (blockedUntil) {
       const retryAfter = Math.max(1, Math.ceil((blockedUntil - now) / 1000));
+      await writeAuditLog(env, { username, full_name: "", role: "" }, request, "LOGIN_FAILED", "Login gagal: percobaan dibatasi sementara.");
       return json({
         success: false,
         message: "Terlalu banyak percobaan login. Silakan coba kembali dalam 15 menit."
@@ -722,6 +723,7 @@ async function handleApi(request, env) {
 
     if (!user || !user.is_active || !(await verifyPassword(password, user.password_hash))) {
       const newBlockedUntil = await recordFailedLogin(env, attemptKey, now);
+      await writeAuditLog(env, { username, full_name: user?.full_name || "", role: user?.role || "" }, request, "LOGIN_FAILED", user && !user.is_active ? "Login gagal: akun tidak aktif." : "Login gagal: username atau password tidak valid.");
       if (newBlockedUntil) {
         return json({
           success: false,
@@ -1777,19 +1779,27 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       try {
         const response = await handleApi(request, env);
-        // Catat setiap aksi tulis yang berhasil pada endpoint API terautentikasi.
-        if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && response.ok && !["/api/login", "/api/setup-admin", "/api/reset-admin-password", "/api/logout"].includes(url.pathname)) {
+        // Catat aksi tulis berhasil/gagal pada endpoint API terautentikasi.
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && !["/api/login", "/api/setup-admin", "/api/reset-admin-password", "/api/logout"].includes(url.pathname)) {
           try {
             const token = getCookie(request, COOKIE_NAME);
             if (token) {
               const actor = await env.DB.prepare(`SELECT u.id, u.username, u.full_name, u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? LIMIT 1`).bind(await sha256(token)).first();
               if (actor) {
                 const labels = { "/api/employees": "Data karyawan", "/api/users": "Akun pengguna", "/api/attendance": "Absensi", "/api/leave-requests": "Pengajuan cuti" };
-                const action = request.method === "POST" ? "CREATE" : request.method === "PUT" || request.method === "PATCH" ? "UPDATE" : "DELETE";
-                await writeAuditLog(env, actor, request, action, (labels[url.pathname] || url.pathname) + " — aksi " + action.toLowerCase() + " berhasil");
+                const label = labels[url.pathname] || url.pathname;
+                const action = response.ok
+                  ? (request.method === "POST" ? "CREATE" : request.method === "PUT" || request.method === "PATCH" ? "UPDATE" : "DELETE")
+                  : "ACTION_FAILED";
+                const idMatch = url.pathname.match(/\\/(\\d+)(?:\\/|$)/);
+                const target = idMatch ? " ID " + idMatch[1] : "";
+                const description = response.ok
+                  ? label + target + " berhasil diproses."
+                  : label + target + " gagal diproses. HTTP " + response.status + ".";
+                await writeAuditLog(env, actor, request, action, description);
               }
             }
-          } catch (auditError) { console.error("PeopleDesk audit log error:", auditError); }
+          } catch (auditError) { console.error("PeopleDesk API audit log error:", auditError); }
         }
         return response;
       } catch (error) {
