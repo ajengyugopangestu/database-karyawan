@@ -404,7 +404,7 @@ function showPage(page) {
         el.classList.toggle("active", el.dataset.page === page);
     });
 
-    if (["users", "audit", "kpi"].includes(page) && currentUser?.role !== "admin") {
+    if (["users", "audit", "kpi", "backup"].includes(page) && currentUser?.role !== "admin") {
         showPage("attendance");
         return;
     }
@@ -419,6 +419,7 @@ function showPage(page) {
         users: "Manajemen Pengguna",
         audit: "Audit Log Aktivitas",
         kpi: "KPI Karyawan",
+        backup: "Backup & Restore",
         organization: "Struktur Organisasi",
         attendance: "Absensi",
         leave: "Pengajuan Cuti",
