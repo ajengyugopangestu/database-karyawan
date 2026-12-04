@@ -1318,6 +1318,11 @@ async function handleApi(request, env) {
       return json({ success: false, message: "ID Employee dan nama wajib diisi." }, 400);
     }
 
+    const dateValidationError = validateEmployeeDates(body);
+    if (dateValidationError) {
+      return json({ success: false, message: dateValidationError }, 400);
+    }
+
     const assignments = EMPLOYEE_FIELDS.map(
       field => `${COLUMN_MAP[field]} = ?`
     ).join(", ");
