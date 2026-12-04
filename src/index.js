@@ -64,6 +64,23 @@ function parseEmploymentDate(value) {
   return date;
 }
 
+function validateEmployeeDates(body) {
+  const dateFields = [
+    { field: "birthDate", label: "Tanggal lahir" },
+    { field: "joinDate", label: "Tanggal masuk" }
+  ];
+
+  for (const { field, label } of dateFields) {
+    const value = body[field];
+    if (value === undefined || value === null || String(value).trim() === "") continue;
+    if (!parseEmploymentDate(value)) {
+      return `${label} tidak valid. Gunakan format YYYY-MM-DD atau DD/MM/YYYY.`;
+    }
+  }
+
+  return null;
+}
+
 function hasCompletedOneYear(joinDate, referenceDate) {
   const joined = parseEmploymentDate(joinDate);
   if (!joined || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return false;
@@ -1261,6 +1278,11 @@ async function handleApi(request, env) {
     const body = await readBody(request);
     if (!body || !body.nik || !body.name) {
       return json({ success: false, message: "ID Employee dan nama wajib diisi." }, 400);
+    }
+
+    const dateValidationError = validateEmployeeDates(body);
+    if (dateValidationError) {
+      return json({ success: false, message: dateValidationError }, 400);
     }
 
     const values = EMPLOYEE_FIELDS.map(field => body[field] ?? "");
