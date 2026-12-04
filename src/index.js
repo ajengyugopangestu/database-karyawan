@@ -81,6 +81,23 @@ function validateEmployeeDates(body) {
   return null;
 }
 
+function validateEmployeeContact(body) {
+  const email = String(body.email ?? "").trim();
+  if (email && !validEmail(email)) {
+    return "Format email tidak valid.";
+  }
+
+  const phone = String(body.phone ?? "").trim();
+  if (phone) {
+    const digits = phone.replace(/\D/g, "");
+    if (!/^[+]?([0-9\s().-]+)$/.test(phone) || digits.length < 7 || digits.length > 15) {
+      return "Format nomor telepon tidak valid. Gunakan 7–15 angka; tanda +, spasi, tanda kurung, dan tanda hubung diperbolehkan.";
+    }
+  }
+
+  return null;
+}
+
 function hasCompletedOneYear(joinDate, referenceDate) {
   const joined = parseEmploymentDate(joinDate);
   if (!joined || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return false;
@@ -1285,6 +1302,11 @@ async function handleApi(request, env) {
       return json({ success: false, message: dateValidationError }, 400);
     }
 
+    const contactValidationError = validateEmployeeContact(body);
+    if (contactValidationError) {
+      return json({ success: false, message: contactValidationError }, 400);
+    }
+
     const values = EMPLOYEE_FIELDS.map(field => body[field] ?? "");
     const columns = EMPLOYEE_FIELDS.map(field => COLUMN_MAP[field]).join(", ");
     const placeholders = EMPLOYEE_FIELDS.map(() => "?").join(", ");
@@ -1321,6 +1343,11 @@ async function handleApi(request, env) {
     const dateValidationError = validateEmployeeDates(body);
     if (dateValidationError) {
       return json({ success: false, message: dateValidationError }, 400);
+    }
+
+    const contactValidationError = validateEmployeeContact(body);
+    if (contactValidationError) {
+      return json({ success: false, message: contactValidationError }, 400);
     }
 
     const assignments = EMPLOYEE_FIELDS.map(
