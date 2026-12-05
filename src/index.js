@@ -302,8 +302,9 @@ function escapeEmailHtml(value) {
 }
 
 async function sendPasswordResetEmail(env, email, resetUrl, recipientName = "") {
-  if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY belum dikonfigurasi.");
-  const from = env.RESEND_FROM || "PeopleDesk <onboarding@resend.dev>";
+  if (!env.GAS_EMAIL_URL || !env.GAS_EMAIL_SECRET) {
+    throw new Error("Layanan email Gmail belum dikonfigurasi.");
+  }
   const safeName = escapeEmailHtml(recipientName.trim() || "Pengguna PeopleDesk");
   const safeResetUrl = escapeEmailHtml(resetUrl);
   const subject = "Permintaan Reset Password PeopleDesk";
@@ -357,14 +358,30 @@ Tautan berlaku selama 15 menit dan hanya dapat digunakan satu kali.
 Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.
 
 Email otomatis dari PeopleDesk. Mohon tidak membalas email ini.`;
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetch(env.GAS_EMAIL_URL, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [email], subject, html, text: textBody })
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      token: env.GAS_EMAIL_SECRET,
+      to: email,
+      subject,
+      htmlBody: html,
+      textBody
+    }),
+    redirect: "follow"
   });
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Resend email error:", response.status, detail.slice(0, 300));
+    console.error("Gmail Apps Script HTTP error:", response.status);
+    throw new Error("Pengiriman email reset password gagal.");
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Respons layanan email tidak valid.");
+  }
+  if (result?.success !== true) {
+    console.error("Gmail Apps Script rejected email request.");
     throw new Error("Pengiriman email reset password gagal.");
   }
 }
