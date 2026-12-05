@@ -1819,7 +1819,7 @@ export default {
                 const action = response.ok
                   ? (request.method === "POST" ? "CREATE" : request.method === "PUT" || request.method === "PATCH" ? "UPDATE" : "DELETE")
                   : "ACTION_FAILED";
-                const idMatch = url.pathname.match(/\\/(\\d+)(?:\\/|$)/);
+                const idMatch = url.pathname.match(/\/(\d+)(?:\/|$)/);
                 const target = idMatch ? " ID " + idMatch[1] : "";
                 const description = response.ok
                   ? label + target + " berhasil diproses."
