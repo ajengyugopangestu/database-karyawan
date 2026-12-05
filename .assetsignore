@@ -1,0 +1,4 @@
+# Exclude local tooling and repository metadata from Worker static assets
+node_modules/
+.git/
+.github/
