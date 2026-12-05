@@ -1776,6 +1776,34 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // Android TWA Digital Asset Links: publish only on the staging hostname.
+    // This prevents the staging signing identity from being advertised on production.
+    if (
+      url.hostname === "peopledesk-staging.putranataadimandiri91.workers.dev" &&
+      url.pathname === "/.well-known/assetlinks.json"
+    ) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { "Allow": "GET, HEAD" } });
+      }
+      const body = JSON.stringify([{
+        relation: ["delegate_permission/common.handle_all_urls"],
+        target: {
+          namespace: "android_app",
+          package_name: "id.putranata.peopledesk",
+          sha256_cert_fingerprints: [
+            "53:BA:17:FA:65:99:36:6B:75:D4:0C:66:2F:09:0E:DF:6B:6C:24:42:5F:4F:17:23:8E:C5:85:1D:4F:9E:40:35"
+          ]
+        }
+      }]);
+      return new Response(request.method === "HEAD" ? null : body, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=300"
+        }
+      });
+    }
+
     if (url.pathname.startsWith("/api/")) {
       try {
         const response = await handleApi(request, env);
