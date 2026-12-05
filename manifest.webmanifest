@@ -1,0 +1,26 @@
+{
+  "name": "PeopleDesk - HRIS PT Putranata Adi Mandiri",
+  "short_name": "HRIS PT PAM",
+  "description": "Sistem Informasi Sumber Daya Manusia PT Putranata Adi Mandiri",
+  "lang": "id-ID",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#172B4D",
+  "theme_color": "#172B4D",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/peopledesk-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/peopledesk-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
