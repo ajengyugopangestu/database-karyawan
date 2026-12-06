@@ -23,9 +23,42 @@
   el("backToLoginLink")?.addEventListener("click", event => {
     event.preventDefault(); window.history.replaceState({}, "", window.location.pathname); showLogin();
   });
+  const RESET_COOLDOWN_MS = 15 * 60 * 1000;
+  const RESET_COOLDOWN_KEY = "peopledesk_reset_request_until";
+  let resetCooldownTimer = null;
+  function startResetCooldown(until) {
+    const button = el("requestResetButton"), message = el("requestResetMessage");
+    if (resetCooldownTimer) clearInterval(resetCooldownTimer);
+    const update = () => {
+      const remaining = Math.max(0, until - Date.now());
+      if (remaining <= 0) {
+        if (resetCooldownTimer) clearInterval(resetCooldownTimer);
+        resetCooldownTimer = null;
+        try { localStorage.removeItem(RESET_COOLDOWN_KEY); } catch {}
+        button.hidden = false;
+        button.disabled = false;
+        button.textContent = "Kirim Tautan Reset";
+        return;
+      }
+      const minutes = Math.floor(remaining / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      button.hidden = true;
+      message.textContent = "Permintaan reset sedang diproses. Periksa Inbox atau folder Spam. Anda dapat meminta tautan baru dalam " +
+        String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0") + ".";
+    };
+    button.disabled = true;
+    button.hidden = true;
+    update();
+    resetCooldownTimer = setInterval(update, 1000);
+  }
+  try {
+    const savedUntil = Number(localStorage.getItem(RESET_COOLDOWN_KEY) || 0);
+    if (savedUntil > Date.now()) startResetCooldown(savedUntil);
+  } catch {}
   el("requestResetForm")?.addEventListener("submit", async event => {
     event.preventDefault();
     const button = el("requestResetButton"), message = el("requestResetMessage");
+    if (button.disabled || button.hidden) return;
     button.disabled = true; button.textContent = "Mengirim..."; message.textContent = "";
     try {
       const response = await fetch("/api/forgot-password", {
@@ -35,9 +68,14 @@
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Permintaan reset password gagal.");
-      message.textContent = result.message || "Jika email terdaftar, tautan reset akan dikirim.";
-    } catch (error) { message.textContent = error.message || "Tidak dapat mengirim permintaan reset."; }
-    finally { button.disabled = false; button.textContent = "Kirim Tautan Reset"; }
+      const until = Date.now() + RESET_COOLDOWN_MS;
+      try { localStorage.setItem(RESET_COOLDOWN_KEY, String(until)); } catch {}
+      startResetCooldown(until);
+    } catch (error) {
+      message.textContent = error.message || "Tidak dapat mengirim permintaan reset.";
+      button.disabled = false;
+      button.textContent = "Kirim Tautan Reset";
+    }
   });
   el("completeResetForm")?.addEventListener("submit", async event => {
     event.preventDefault();
