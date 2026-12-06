@@ -74,9 +74,39 @@
     const list=filtered(),range=selectedRange(),period=periodMode()==='week'?'Mingguan':'Bulanan';
     if(!window.XLSX){showToast('Library Excel belum termuat. Periksa koneksi internet lalu coba lagi.');return;}
     const visibleEmployees=employees.filter(e=>(isManager()||String(e.name).toLowerCase()===String(currentUser.fullName||'').toLowerCase())&&(!$('attendanceDepartment').value||e.department===$('attendanceDepartment').value)&&(! $('attendanceSearch').value.trim()||String(e.name).toLowerCase().includes($('attendanceSearch').value.trim().toLowerCase())||String(e.nik).toLowerCase().includes($('attendanceSearch').value.trim().toLowerCase())));
-    const byEmployee=new Map(visibleEmployees.map(e=>[String(e.id),{nik:e.nik,name:e.name,department:e.department||'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0}]));
-    list.forEach(r=>{if(!byEmployee.has(String(r.employeeId)))byEmployee.set(String(r.employeeId),{nik:r.nik,name:r.name,department:r.department||'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0});const x=byEmployee.get(String(r.employeeId));x[r.status]=(x[r.status]||0)+1;x.total++;});
-    const summary=[...byEmployee.values()].map(x=>({'ID Employee':x.nik,'Nama Karyawan':x.name,'Departemen':x.department,'Hadir':x.Hadir,'Izin':x.Izin,'Sakit':x.Sakit,'Cuti':x.Cuti,'Alpha':x.Alpha,'Total Catatan':x.total,'Persentase Hadir':x.total?Math.round(x.Hadir/x.total*10000)/100+'%':'0%'}));
+    // Kalender kerja nasional Indonesia 2026 (SKB 3 Menteri).
+    // Cuti bersama diasumsikan sebagai hari nonkerja; perusahaan swasta dapat menetapkan kebijakan berbeda.
+    const nonWorkingDates2026 = new Set([
+      '2026-01-01','2026-01-16','2026-02-16','2026-02-17',
+      '2026-03-18','2026-03-19','2026-03-20','2026-03-21','2026-03-22','2026-03-23','2026-03-24',
+      '2026-04-03','2026-04-05','2026-05-01','2026-05-14','2026-05-15','2026-05-27','2026-05-28','2026-05-31',
+      '2026-06-01','2026-06-16','2026-08-17','2026-08-25','2026-12-24','2026-12-25'
+    ]);
+    const isWorkingDay = iso => {
+      const d=new Date(iso+'T00:00:00Z'),day=d.getUTCDay();
+      return day!==0&&day!==6&&!(iso.startsWith('2026-')&&nonWorkingDates2026.has(iso));
+    };
+    const normalizeJoinDate = value => {
+      const raw=String(value||'').trim();
+      if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+      const m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
+    };
+    const byEmployee=new Map(visibleEmployees.map(e=>[String(e.id),{nik:e.nik,name:e.name,department:e.department||'',joinDate:e.joinDate||'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0,expected:0,recordedWorkdays:0}]));
+    list.forEach(r=>{
+      if(!byEmployee.has(String(r.employeeId)))byEmployee.set(String(r.employeeId),{nik:r.nik,name:r.name,department:r.department||'',joinDate:'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0,expected:0,recordedWorkdays:0});
+      const x=byEmployee.get(String(r.employeeId));
+      if(isWorkingDay(r.attendanceDate)){x[r.status]=(x[r.status]||0)+1;x.total++;x.recordedWorkdays++;}
+    });
+    const summary=[...byEmployee.values()].map(x=>{
+      const joined=normalizeJoinDate(x.joinDate);
+      const first=joined&&joined>range.start?joined:range.start;
+      for(let d=new Date(first+'T00:00:00Z'),last=new Date(range.end+'T00:00:00Z');d<=last;d.setUTCDate(d.getUTCDate()+1)){
+        if(isWorkingDay(d.toISOString().slice(0,10)))x.expected++;
+      }
+      x.Alpha+=Math.max(0,x.expected-x.recordedWorkdays);
+      return {'ID Employee':x.nik,'Nama Karyawan':x.name,'Departemen':x.department,'Hari Kerja Efektif':x.expected,'Hadir':x.Hadir,'Izin':x.Izin,'Sakit':x.Sakit,'Cuti':x.Cuti,'Alpha':x.Alpha,'Total Catatan':x.total,'Persentase Hadir':x.expected?Math.round(x.Hadir/x.expected*10000)/100+'%':'0%'};
+    });
     const detail=list.map(r=>({'Tanggal':r.attendanceDate,'ID Employee':r.nik,'Nama Karyawan':r.name,'Departemen':r.department||'','Status':r.status,'Jam Masuk':r.checkIn||'','Jam Pulang':r.checkOut||'','Keterangan':r.notes||''}));
     const wb=XLSX.utils.book_new();
     const ws1=XLSX.utils.json_to_sheet(summary);ws1['!cols']=[{wch:18},{wch:28},{wch:22},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:16},{wch:20}];
