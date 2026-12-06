@@ -374,16 +374,26 @@ Email otomatis dari PeopleDesk. Mohon tidak membalas email ini.`;
     console.error("Gmail Apps Script HTTP error:", response.status);
     throw new Error("Pengiriman email reset password gagal.");
   }
+  const responseText = await response.text();
   let result;
   try {
-    result = await response.json();
+    result = JSON.parse(responseText);
   } catch {
+    console.error("Gmail Apps Script returned a non-JSON response:", {
+      status: response.status,
+      contentType: response.headers.get("content-type") || "",
+      bodyPreview: responseText.slice(0, 500)
+    });
     throw new Error("Respons layanan email tidak valid.");
   }
   if (result?.success !== true) {
-    console.error("Gmail Apps Script rejected email request.");
+    console.error("Gmail Apps Script rejected email request:", {
+      status: response.status,
+      message: String(result?.message || "No error message returned").slice(0, 300)
+    });
     throw new Error("Pengiriman email reset password gagal.");
   }
+  console.log("Password reset email accepted by Gmail Apps Script.");
 }
 
 async function ensureLoginAttemptsTable(env) {
