@@ -86,16 +86,25 @@
       const d=new Date(iso+'T00:00:00Z'),day=d.getUTCDay();
       return day!==0&&day!==6&&!(iso.startsWith('2026-')&&nonWorkingDates2026.has(iso));
     };
-    const byEmployee=new Map(visibleEmployees.map(e=>[String(e.id),{nik:e.nik,name:e.name,department:e.department||'',joinDate:e.joinDate||'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0,expected:0}]));
-    list.forEach(r=>{if(!byEmployee.has(String(r.employeeId)))byEmployee.set(String(r.employeeId),{nik:r.nik,name:r.name,department:r.department||'',joinDate:'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0,expected:0});const x=byEmployee.get(String(r.employeeId));x[r.status]=(x[r.status]||0)+1;x.total++;});
+    const normalizeJoinDate = value => {
+      const raw=String(value||'').trim();
+      if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return raw;
+      const m=raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
+    };
+    const byEmployee=new Map(visibleEmployees.map(e=>[String(e.id),{nik:e.nik,name:e.name,department:e.department||'',joinDate:e.joinDate||'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0,expected:0,recordedWorkdays:0}]));
+    list.forEach(r=>{
+      if(!byEmployee.has(String(r.employeeId)))byEmployee.set(String(r.employeeId),{nik:r.nik,name:r.name,department:r.department||'',joinDate:'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0,expected:0,recordedWorkdays:0});
+      const x=byEmployee.get(String(r.employeeId));
+      if(isWorkingDay(r.attendanceDate)){x[r.status]=(x[r.status]||0)+1;x.total++;x.recordedWorkdays++;}
+    });
     const summary=[...byEmployee.values()].map(x=>{
-      const first=x.joinDate&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.joinDate)&&x.joinDate>range.start?x.joinDate:range.start;
+      const joined=normalizeJoinDate(x.joinDate);
+      const first=joined&&joined>range.start?joined:range.start;
       for(let d=new Date(first+'T00:00:00Z'),last=new Date(range.end+'T00:00:00Z');d<=last;d.setUTCDate(d.getUTCDate()+1)){
-        const iso=d.toISOString().slice(0,10);if(isWorkingDay(iso))x.expected++;
+        if(isWorkingDay(d.toISOString().slice(0,10)))x.expected++;
       }
-      const missing=Math.max(0,x.expected-x.total);
-      const alphaRecorded=x.Alpha;
-      x.Alpha=alphaRecorded+missing;
+      x.Alpha+=Math.max(0,x.expected-x.recordedWorkdays);
       return {'ID Employee':x.nik,'Nama Karyawan':x.name,'Departemen':x.department,'Hari Kerja Efektif':x.expected,'Hadir':x.Hadir,'Izin':x.Izin,'Sakit':x.Sakit,'Cuti':x.Cuti,'Alpha':x.Alpha,'Total Catatan':x.total,'Persentase Hadir':x.expected?Math.round(x.Hadir/x.expected*10000)/100+'%':'0%'};
     });
     const detail=list.map(r=>({'Tanggal':r.attendanceDate,'ID Employee':r.nik,'Nama Karyawan':r.name,'Departemen':r.department||'','Status':r.status,'Jam Masuk':r.checkIn||'','Jam Pulang':r.checkOut||'','Keterangan':r.notes||''}));
