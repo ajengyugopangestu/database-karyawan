@@ -1099,6 +1099,13 @@ async function handleApi(request, env) {
   }
 
   if (path === "/api/leave-requests" && method === "POST") {
+    // Admin/HR hanya boleh memproses pengajuan, bukan membuat pengajuan cuti.
+    if (canManage(user)) {
+      return json({
+        success: false,
+        message: "Admin/HR hanya dapat menyetujui atau menolak pengajuan cuti karyawan."
+      }, 403);
+    }
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS leave_requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT, employee_id INTEGER NOT NULL, start_date TEXT NOT NULL,
       end_date TEXT NOT NULL, days INTEGER NOT NULL, reason TEXT NOT NULL,
