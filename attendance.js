@@ -4,6 +4,19 @@
   const isManager = () => currentUser && ['admin','hr'].includes(currentUser.role);
   const localISODate = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const monthValue = () => $('attendanceMonth').value || localISODate().slice(0,7);
+  const periodMode = () => $('attendancePeriodMode')?.value || 'month';
+  function selectedRange(){
+    if(periodMode()==='week'){
+      const raw=$('attendanceWeek').value||localISODate();
+      const d=new Date(raw+'T00:00:00Z'),day=d.getUTCDay()||7;
+      d.setUTCDate(d.getUTCDate()-day+1);
+      const start=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+6);
+      return {start,end:d.toISOString().slice(0,10),label:'Minggu '+new Date(start+'T00:00:00Z').toLocaleDateString('id-ID')+' – '+new Date(d.toISOString().slice(0,10)+'T00:00:00Z').toLocaleDateString('id-ID')};
+    }
+    const month=monthValue(),start=month+'-01',d=new Date(start+'T00:00:00Z');
+    d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);
+    return {start,end:d.toISOString().slice(0,10),label:new Date(start+'T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'})};
+  }
   const originalShowPage = window.showPage;
   window.showPage = function(page){ originalShowPage(page); if(page==='attendance'){ $('pageTitle').textContent='Absensi'; prepareForm(); loadAttendance().catch(e=>showToast(e.message||'Gagal memuat absensi.')); } };
   function prepareForm(){
@@ -15,12 +28,13 @@
   }
   async function loadAttendance(){
     $('attendanceRows').innerHTML='<tr><td colspan="9">Memuat data...</td></tr>';
-    const result=await apiRequest('/api/attendance?month='+encodeURIComponent(monthValue()),{method:'GET'});
+    const range=selectedRange();
+    const result=await apiRequest('/api/attendance?from='+encodeURIComponent(range.start)+'&to='+encodeURIComponent(range.end),{method:'GET'});
     records=Array.isArray(result.attendance)?result.attendance:[];
     renderUserHistory();
     updateCameraPunchState();
     if(!isManager()) return;
-    $('attendancePeriodLabel').textContent=new Date(monthValue()+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+    $('attendancePeriodLabel').textContent=range.label;
     prepareForm(); renderAttendance();
   }
   function filtered(){
@@ -48,10 +62,16 @@
   $('attendanceRows').addEventListener('click',ev=>{const b=ev.target.closest('[data-attendance-edit]');if(!b)return;const r=records.find(x=>String(x.employeeId)===b.dataset.attendanceEdit&&x.attendanceDate===b.dataset.date);if(!r)return;$('attendanceEmployee').value=r.employeeId;$('attendanceDate').value=r.attendanceDate;$('attendanceStatus').value=r.status;$('attendanceCheckIn').value=r.checkIn||'';$('attendanceCheckOut').value=r.checkOut||'';$('attendanceNotes').value=r.notes||'';$('attendanceFormMessage').textContent='Mode edit: '+r.name+' — '+r.attendanceDate;window.scrollTo({top:$('attendanceEntry').offsetTop,behavior:'smooth'});});
   $('attendanceRefresh').addEventListener('click',()=>loadAttendance().catch(e=>showToast(e.message)));
   $('attendanceMonth').addEventListener('change',()=>loadAttendance().catch(e=>showToast(e.message)));
+  $('attendanceWeek').addEventListener('change',()=>loadAttendance().catch(e=>showToast(e.message)));
+  $('attendancePeriodMode').addEventListener('change',()=>{
+    const weekly=periodMode()==='week';
+    $('attendanceMonthWrap').hidden=weekly;$('attendanceWeekWrap').hidden=!weekly;
+    loadAttendance().catch(e=>showToast(e.message));
+  });
   $('attendanceSearch').addEventListener('input',renderAttendance);$('attendanceDepartment').addEventListener('change',renderAttendance);
   if($('attendanceReset')) $('attendanceReset').addEventListener('click',()=>{setTimeout(()=>{$('attendanceDate').value=localISODate();$('attendanceFormMessage').textContent='';},0);});
   $('attendanceExport').addEventListener('click',()=>{
-    const list=filtered(),month=monthValue();
+    const list=filtered(),range=selectedRange(),period=periodMode()==='week'?'Mingguan':'Bulanan';
     if(!window.XLSX){showToast('Library Excel belum termuat. Periksa koneksi internet lalu coba lagi.');return;}
     const visibleEmployees=employees.filter(e=>(isManager()||String(e.name).toLowerCase()===String(currentUser.fullName||'').toLowerCase())&&(!$('attendanceDepartment').value||e.department===$('attendanceDepartment').value)&&(! $('attendanceSearch').value.trim()||String(e.name).toLowerCase().includes($('attendanceSearch').value.trim().toLowerCase())||String(e.nik).toLowerCase().includes($('attendanceSearch').value.trim().toLowerCase())));
     const byEmployee=new Map(visibleEmployees.map(e=>[String(e.id),{nik:e.nik,name:e.name,department:e.department||'',Hadir:0,Izin:0,Sakit:0,Cuti:0,Alpha:0,total:0}]));
@@ -61,8 +81,8 @@
     const wb=XLSX.utils.book_new();
     const ws1=XLSX.utils.json_to_sheet(summary);ws1['!cols']=[{wch:18},{wch:28},{wch:22},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:16},{wch:20}];
     const ws2=XLSX.utils.json_to_sheet(detail);ws2['!cols']=[{wch:14},{wch:18},{wch:28},{wch:22},{wch:12},{wch:12},{wch:12},{wch:32}];
-    XLSX.utils.book_append_sheet(wb,ws1,'Rekap Bulanan');XLSX.utils.book_append_sheet(wb,ws2,'Detail Absensi');
-    XLSX.writeFile(wb,'Rekap_Absensi_'+month+'.xlsx');
+    XLSX.utils.book_append_sheet(wb,ws1,'Ringkasan');XLSX.utils.book_append_sheet(wb,ws2,'Detail Absensi');
+    XLSX.writeFile(wb,'Rekap_Absensi_'+period+'_'+range.start+'_sd_'+range.end+'.xlsx');
   });
   const originalInit=window.initializeApplication;
   if(typeof originalInit==='function'){const wrapped=window.initializeApplication;}
