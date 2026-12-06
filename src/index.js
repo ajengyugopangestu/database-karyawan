@@ -1220,8 +1220,13 @@ async function handleApi(request, env) {
 
   if (path === "/api/attendance" && method === "GET") {
     await ensureAttendanceTable(env);
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
     const month = url.searchParams.get("month") || new Date().toISOString().slice(0, 7);
-    if (!/^\d{4}-\d{2}$/.test(month)) return json({ success: false, message: "Format bulan tidak valid." }, 400);
+    const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value+'T00:00:00Z'));
+    const rangeMode = Boolean(from || to);
+    if (rangeMode && (!validDate(from) || !validDate(to) || from > to || (Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z')) > 31*86400000)) return json({ success:false, message:"Rentang tanggal absensi tidak valid (maksimal 32 hari)." },400);
+    if (!rangeMode && !/^\d{4}-\d{2}$/.test(month)) return json({ success: false, message: "Format bulan tidak valid." }, 400);
     let employeeId = null;
     if (!canManage(user)) {
       const normalizeEmployeeName = value => String(value || "")
@@ -1239,9 +1244,11 @@ async function handleApi(request, env) {
       if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu karyawan. Hubungi Admin/HR untuk pemeriksaan data." }, 409);
       employeeId = matches[0].id;
     }
-    const query = canManage(user) ? `SELECT a.id, a.employee_id AS employeeId, a.attendance_date AS attendanceDate, a.status, a.check_in AS checkIn, a.check_out AS checkOut, a.notes, (a.check_in_photo IS NOT NULL) AS hasCheckInPhoto, (a.check_out_photo IS NOT NULL) AS hasCheckOutPhoto, e.nik, e.name, e.department FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE substr(a.attendance_date,1,7)=? ORDER BY a.attendance_date DESC,e.name ASC` : `SELECT a.id, a.employee_id AS employeeId, a.attendance_date AS attendanceDate, a.status, a.check_in AS checkIn, a.check_out AS checkOut, a.notes, (a.check_in_photo IS NOT NULL) AS hasCheckInPhoto, (a.check_out_photo IS NOT NULL) AS hasCheckOutPhoto, e.nik, e.name, e.department FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE substr(a.attendance_date,1,7)=? AND a.employee_id=? ORDER BY a.attendance_date DESC`;
-    const result = canManage(user) ? await env.DB.prepare(query).bind(month).all() : await env.DB.prepare(query).bind(month, employeeId).all();
-    return json({ success: true, month, attendance: result.results });
+    const query = canManage(user) ? `SELECT a.id, a.employee_id AS employeeId, a.attendance_date AS attendanceDate, a.status, a.check_in AS checkIn, a.check_out AS checkOut, a.notes, (a.check_in_photo IS NOT NULL) AS hasCheckInPhoto, (a.check_out_photo IS NOT NULL) AS hasCheckOutPhoto, e.nik, e.name, e.department FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE a.attendance_date BETWEEN ? AND ? ORDER BY a.attendance_date DESC,e.name ASC` : `SELECT a.id, a.employee_id AS employeeId, a.attendance_date AS attendanceDate, a.status, a.check_in AS checkIn, a.check_out AS checkOut, a.notes, (a.check_in_photo IS NOT NULL) AS hasCheckInPhoto, (a.check_out_photo IS NOT NULL) AS hasCheckOutPhoto, e.nik, e.name, e.department FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE a.attendance_date BETWEEN ? AND ? AND a.employee_id=? ORDER BY a.attendance_date DESC`;
+    const result = canManage(user)
+      ? await env.DB.prepare(query).bind(...(rangeMode ? [from,to] : [month+'-01',month+'-31'])).all()
+      : await env.DB.prepare(query).bind(...(rangeMode ? [from,to,employeeId] : [month+'-01',month+'-31',employeeId])).all();
+    return json({ success: true, month: rangeMode ? null : month, from: rangeMode ? from : null, to: rangeMode ? to : null, attendance: result.results });
   }
 
   if (path === "/api/attendance" && method === "POST") {
