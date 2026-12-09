@@ -58,17 +58,27 @@
     renderRequests();
   }
   function renderBalances(){
-    const list=manager()?balances:balances.slice(0,1);
-    $("leaveBalanceCards").innerHTML=list.length?list.map(b=>'<article class="stat-card leave-balance-card"><div class="stat-label">'+(manager()?escapeHTML(b.name):"Kuota Cuti Tahunan")+'</div><div class="stat-value">'+b.remaining+' <small>/ '+b.quota+' hari</small></div><div class="stat-foot">Disetujui '+b.approved+' hari · Menunggu '+b.pending+' hari</div><div class="leave-progress"><i style="width:'+Math.min(100,b.quota?((b.approved+b.pending)/b.quota*100):0)+'%"></i></div><div class="leave-eligibility">'+(b.eligible?"Memenuhi masa kerja lebih dari 1 tahun":"Belum memenuhi masa kerja lebih dari 1 tahun")+'</div></article>').join(""):'<div class="notice">Data karyawan belum terhubung dengan akun Anda. Hubungi Admin/HR.</div>';
+    if(manager()){
+      const host=$("leaveBalanceCards");
+      const query=(host.dataset.search||"").trim().toLocaleLowerCase("id");
+      const filtered=balances.filter(b=>[b.name,b.department,b.nik].some(v=>String(v||"").toLocaleLowerCase("id").includes(query)));
+      host.className="leave-balance-list-wrap";
+      host.innerHTML='<div class="leave-balance-list-toolbar"><div><strong>Daftar Kuota Cuti Karyawan</strong><small>'+balances.length+' karyawan terdaftar</small></div><input id="leaveBalanceSearch" type="search" value="'+escapeHTML(host.dataset.search||"")+'" placeholder="Cari nama atau ID Employee..." aria-label="Cari kuota karyawan"></div><div class="table-wrap leave-balance-table-wrap"><table class="leave-balance-table"><thead><tr><th>Nama Karyawan</th><th>ID Employee</th><th>Sisa Kuota</th><th>Disetujui</th><th>Menunggu</th><th>Kelayakan</th></tr></thead><tbody>'+ (filtered.length?filtered.map(b=>'<tr><td><strong>'+escapeHTML(b.name||"—")+'</strong><small>'+escapeHTML(b.department||"")+'</small></td><td>'+escapeHTML(b.nik||"—")+'</td><td><strong>'+b.remaining+' / '+b.quota+' hari</strong></td><td>'+b.approved+' hari</td><td>'+b.pending+' hari</td><td><span class="leave-eligibility-badge '+(b.eligible?"eligible":"not-eligible")+'">'+(b.eligible?"Memenuhi syarat":"Belum memenuhi")+'</span></td></tr>').join(""):'<tr><td colspan="6">Tidak ada karyawan yang cocok dengan pencarian.</td></tr>')+'</tbody></table></div>';
+      $("leaveBalanceSearch").addEventListener("input",e=>{host.dataset.search=e.target.value;renderBalances();const input=$("leaveBalanceSearch");input.focus();input.setSelectionRange(input.value.length,input.value.length);});
+      return;
+    }
+    const list=balances.slice(0,1);
+    $("leaveBalanceCards").className="leave-balance-grid";
+    $("leaveBalanceCards").innerHTML=list.length?list.map(b=>'<article class="stat-card leave-balance-card"><div class="stat-label">Kuota Cuti Tahunan</div><div class="stat-value">'+b.remaining+' <small>/ '+b.quota+' hari</small></div><div class="stat-foot">Disetujui '+b.approved+' hari · Menunggu '+b.pending+' hari</div><div class="leave-progress"><i style="width:'+Math.min(100,b.quota?((b.approved+b.pending)/b.quota*100):0)+'%"></i></div><div class="leave-eligibility">'+(b.eligible?"Memenuhi masa kerja lebih dari 1 tahun":"Belum memenuhi masa kerja lebih dari 1 tahun")+'</div></article>').join(""):'<div class="notice">Data karyawan belum terhubung dengan akun Anda. Hubungi Admin/HR.</div>';
     const button=$("leaveForm").querySelector('button[type="submit"]');
-    button.disabled=!manager()&&(!list.length||!list[0].eligible);
-    if(!manager()&&!list.length)$("leaveFormMessage").textContent="Data karyawan belum terhubung dengan akun. Hubungi Admin/HR.";
-    else if(!manager()&&list[0]&&!list[0].eligible)$("leaveFormMessage").textContent="Anda belum memenuhi masa kerja lebih dari 1 tahun untuk cuti tahunan.";
+    button.disabled=!list.length||!list[0].eligible;
+    if(!list.length)$("leaveFormMessage").textContent="Data karyawan belum terhubung dengan akun. Hubungi Admin/HR.";
+    else if(!list[0].eligible)$("leaveFormMessage").textContent="Anda belum memenuhi masa kerja lebih dari 1 tahun untuk cuti tahunan.";
     else if(!button.disabled&&$("leaveFormMessage").dataset.kind==="eligibility"){
       $("leaveFormMessage").textContent="";
       delete $("leaveFormMessage").dataset.kind;
     }
-    if(!manager()&&(!list.length||(list[0]&&!list[0].eligible)))$("leaveFormMessage").dataset.kind="eligibility";
+    if(!list.length||!list[0].eligible)$("leaveFormMessage").dataset.kind="eligibility";
   }
   function renderRequests(){
     $("leaveRows").innerHTML=requests.length?requests.map(r=>'<tr><td><strong>'+escapeHTML(r.name||"")+'</strong><small class="leave-sub">ID Employee: '+escapeHTML(r.nik||"")+'</small></td><td>'+dateLabel(r.startDate)+' – '+dateLabel(r.endDate)+'</td><td>'+r.days+' hari</td><td>'+escapeHTML(r.reason)+'</td><td><span class="leave-status leave-'+r.status+'">'+statusLabel(r.status)+'</span></td><td>'+escapeHTML(r.decisionNote||"—")+'</td><td class="leave-action-col">'+(manager()&&r.status==="pending"?'<div class="leave-actions"><button class="btn btn-primary btn-small" data-leave-action="approved" data-id="'+r.id+'">Setujui</button><button class="btn btn-light btn-small" data-leave-action="rejected" data-id="'+r.id+'">Tolak</button></div>':"—")+'</td></tr>').join(""):'<tr><td colspan="7">Belum ada pengajuan cuti pada tahun ini.</td></tr>';
