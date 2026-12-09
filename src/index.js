@@ -1719,23 +1719,26 @@ async function handleApi(request, env) {
   // BACKUP & RESTORE DATABASE - ADMIN ONLY
   if (path === "/api/admin/backup" && method === "GET") {
     if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat membuat backup." }, 403);
-    const tableNames = ["users","employees","kpi_indicators","attendance","audit_logs","employee_photos","employee_qr_tokens","employee_reporting","kpi_evaluations","leave_requests"];
+    // Foto profil dan bukti foto absensi tidak disertakan dalam file backup.
+    const tableNames = ["users","employees","kpi_indicators","attendance","audit_logs","employee_qr_tokens","employee_reporting","kpi_evaluations","leave_requests"];
     const tables = {};
     for (const table of tableNames) {
       const result = await env.DB.prepare("SELECT * FROM " + table).all();
-      tables[table] = result.results || [];
+      tables[table] = table === "attendance"
+        ? (result.results || []).map(row => ({ ...row, check_in_photo: null, check_out_photo: null }))
+        : (result.results || []);
     }
-    return json({ success: true, format: "PeopleDesk-Backup", version: 1, createdAt: new Date().toISOString(), tables });
+    return json({ success: true, format: "PeopleDesk-Backup", version: 2, includesPhotos: false, createdAt: new Date().toISOString(), tables });
   }
 
   if (path === "/api/admin/restore" && method === "POST") {
     if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat melakukan restore." }, 403);
     const raw = await request.text();
-    if (raw.length > 1500000) return json({ success: false, message: "Ukuran backup melebihi batas 1,5 MB." }, 413);
+    if (new TextEncoder().encode(raw).byteLength > 10000000) return json({ success: false, message: "Ukuran backup melebihi batas 10 MB." }, 413);
     let backup;
     try { backup = JSON.parse(raw); } catch { return json({ success: false, message: "File backup bukan JSON yang valid." }, 400); }
-    const tableNames = ["users","employees","kpi_indicators","attendance","audit_logs","employee_photos","employee_qr_tokens","employee_reporting","kpi_evaluations","leave_requests"];
-    if (backup?.format !== "PeopleDesk-Backup" || backup?.version !== 1 || !backup.tables || typeof backup.tables !== "object") return json({ success: false, message: "Format atau versi file backup tidak dikenali." }, 400);
+    const tableNames = ["users","employees","kpi_indicators","attendance","audit_logs","employee_qr_tokens","employee_reporting","kpi_evaluations","leave_requests"];
+    if (backup?.format !== "PeopleDesk-Backup" || ![1,2].includes(backup?.version) || !backup.tables || typeof backup.tables !== "object") return json({ success: false, message: "Format atau versi file backup tidak dikenali." }, 400);
     for (const table of tableNames) {
       if (!Array.isArray(backup.tables[table]) || backup.tables[table].some(row => !row || typeof row !== "object" || Array.isArray(row))) return json({ success: false, message: "Struktur tabel backup tidak valid: " + table + "." }, 400);
     }
@@ -1753,7 +1756,6 @@ async function handleApi(request, env) {
       kpi_indicators:["id","name","description","unit","target","weight","direction","is_active","created_by","created_at","updated_at"],
       attendance:["id","employee_id","attendance_date","status","check_in","check_out","notes","created_by","updated_at","check_in_photo","check_out_photo"],
       audit_logs:["id","user_id","username","full_name","role","action","description","method","endpoint","ip_address","created_at"],
-      employee_photos:["employee_id","data_url","updated_at"],
       employee_qr_tokens:["id","employee_id","token_hash","created_at","token_value"],
       employee_reporting:["employee_id","manager_id","updated_by","updated_at"],
       kpi_evaluations:["id","employee_id","indicator_id","period","actual","note","target_snapshot","weight_snapshot","direction_snapshot","created_by","created_at","updated_at"],
@@ -1764,8 +1766,8 @@ async function handleApi(request, env) {
       if (columns[table].some(column => !Object.prototype.hasOwnProperty.call(row, column))) return json({ success: false, message: "Kolom wajib tidak lengkap pada tabel " + table + "." }, 400);
     }
     const statements = [];
-    for (const table of ["sessions","password_reset_tokens","login_attempts","password_reset_requests","employee_reporting","kpi_evaluations","attendance","leave_requests","employee_photos","employee_qr_tokens","audit_logs","users","kpi_indicators","employees"]) statements.push(env.DB.prepare("DELETE FROM " + table));
-    for (const table of ["users","employees","kpi_indicators","attendance","audit_logs","employee_photos","employee_qr_tokens","employee_reporting","kpi_evaluations","leave_requests"]) {
+    for (const table of ["sessions","password_reset_tokens","login_attempts","password_reset_requests","employee_reporting","kpi_evaluations","attendance","leave_requests","employee_qr_tokens","audit_logs","users","kpi_indicators","employees"]) statements.push(env.DB.prepare("DELETE FROM " + table));
+    for (const table of tableNames) {
       const cols = columns[table], expressions = cols.map(col => table === "employee_reporting" && col === "manager_id" ? "NULL" : "json_extract(value, '$." + col + "')");
       statements.push(env.DB.prepare("INSERT INTO " + table + " (" + cols.join(",") + ") SELECT " + expressions.join(",") + " FROM json_each(?)").bind(JSON.stringify(data[table])));
     }
@@ -1775,7 +1777,7 @@ async function handleApi(request, env) {
     )`).bind(JSON.stringify(data.employee_reporting)));
     statements.push(env.DB.prepare("INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(currentSession.id,currentSession.user_id,currentSession.token_hash,currentSession.expires_at,currentSession.created_at));
     await env.DB.batch(statements);
-    await writeAuditLog(env, currentAdmin, request, "RESTORE", "Database PeopleDesk berhasil dipulihkan dari file backup.");
+    await writeAuditLog(env, currentAdmin, request, "RESTORE", "Database PeopleDesk berhasil dipulihkan dari file backup (tanpa foto profil dan bukti foto absensi).");
     return json({ success: true, message: "Restore berhasil. Akun Admin dan sesi Anda tetap aktif." });
   }
 
