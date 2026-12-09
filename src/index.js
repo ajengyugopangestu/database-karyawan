@@ -1343,11 +1343,33 @@ async function handleApi(request, env) {
           failed.push({ id: employeeId, nik: employeeNik, reason: "Data karyawan hasil restore tidak cocok dengan ID Employee pada backup." });
           continue;
         }
-        const photoFile = await env.DB.prepare("SELECT file_id, mime_type, employee_nik FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
-        if (!photoFile?.file_id) { skipped++; continue; }
-        if (String(photoFile.employee_nik || "").trim() !== employeeNik) {
-          failed.push({ id: employeeId, nik: employeeNik, reason: "Salinan foto Drive belum memiliki metadata ID Employee yang cocok. Jalankan Backup Lengkap terbaru sebelum restore." });
-          continue;
+        // Gunakan indeks D1 bila tersedia; jika hilang/kedaluwarsa, temukan ulang
+        // file milik aplikasi lewat appProperties yang disimpan saat upload ke Drive.
+        let photoFile = await env.DB.prepare("SELECT file_id, mime_type, employee_nik FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
+        if (!photoFile?.file_id || String(photoFile.employee_nik || "").trim() !== employeeNik) {
+          const query = "'" + integration.folder_id.replace(/\\/g, "\\\\").replace(/'/g, "\\'") +
+            "' in parents and trashed = false and appProperties has { key='peopledeskEmployeeId' and value='" + String(employeeId) +
+            "' } and appProperties has { key='peopledeskNik' and value='" + employeeNik.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "' }";
+          const listUrl = new URL("https://www.googleapis.com/drive/v3/files");
+          listUrl.search = new URLSearchParams({
+            q: query,
+            pageSize: "10",
+            orderBy: "modifiedTime desc",
+            fields: "files(id,mimeType,appProperties)"
+          }).toString();
+          const listResponse = await fetch(listUrl.toString(), {
+            headers: { "Authorization": "Bearer " + accessToken }
+          });
+          const listResult = await listResponse.json().catch(() => ({}));
+          if (!listResponse.ok) throw new Error("Google Drive gagal mencari metadata foto (HTTP " + listResponse.status + ").");
+          const match = (listResult.files || []).find(file =>
+            String(file.appProperties?.peopledeskEmployeeId || "") === String(employeeId) &&
+            String(file.appProperties?.peopledeskNik || "").trim() === employeeNik
+          );
+          if (!match) { skipped++; continue; }
+          photoFile = { file_id: match.id, mime_type: match.mimeType, employee_nik: employeeNik };
+          await env.DB.prepare("INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, employee_nik, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, employee_nik=excluded.employee_nik, updated_at=excluded.updated_at")
+            .bind(employeeId, photoFile.file_id, photoFile.mime_type || "application/octet-stream", employeeNik, new Date().toISOString()).run();
         }
         const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(photoFile.file_id) + "?alt=media", {
           headers: { "Authorization": "Bearer " + accessToken }
