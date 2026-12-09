@@ -677,6 +677,30 @@ async function deleteGoogleDriveFile(env, integration, fileId) {
 }
 
 async function createGoogleDriveBackupFolder(accessToken) {
+  // Gunakan kembali folder yang pernah dibuat aplikasi agar re-authorize
+  // tidak menghasilkan folder backup duplikat.
+  const folderName = "PeopleDesk Profile Photo Backup";
+  const query = "name = '" + folderName + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+  const listUrl = new URL("https://www.googleapis.com/drive/v3/files");
+  listUrl.search = new URLSearchParams({
+    q: query,
+    pageSize: "10",
+    orderBy: "createdTime",
+    fields: "files(id,name,mimeType,createdTime)"
+  }).toString();
+  const listResponse = await fetch(listUrl.toString(), {
+    headers: { "Authorization": "Bearer " + accessToken }
+  });
+  const listResult = await listResponse.json().catch(() => ({}));
+  if (!listResponse.ok) {
+    console.error("Google Drive folder lookup failed:", listResult.error?.message || listResponse.status);
+    throw new Error("Folder cadangan Google Drive tidak dapat diperiksa.");
+  }
+  const existingFolder = (listResult.files || []).find(file =>
+    file.name === folderName && file.mimeType === "application/vnd.google-apps.folder"
+  );
+  if (existingFolder?.id) return existingFolder.id;
+
   const response = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType", {
     method: "POST",
     headers: {
@@ -684,7 +708,7 @@ async function createGoogleDriveBackupFolder(accessToken) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      name: "PeopleDesk Profile Photo Backup",
+      name: folderName,
       mimeType: "application/vnd.google-apps.folder"
     })
   });
