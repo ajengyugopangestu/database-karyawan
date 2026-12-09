@@ -1235,15 +1235,16 @@ async function handleApi(request, env) {
       }
     }
     const lastId = rows.results?.length ? Number(rows.results[rows.results.length - 1].employee_id) : afterId;
-    const remaining = await env.DB.prepare("SELECT COUNT(*) AS total FROM employee_photos WHERE employee_id > ?").bind(lastId).first();
+    const nextAfterId = failures.length ? Math.max(0, Math.min(...failures) - 1) : lastId;
+    const remaining = await env.DB.prepare("SELECT COUNT(*) AS total FROM employee_photos WHERE employee_id > ?").bind(nextAfterId).first();
     return json({
-      success: true,
+      success: failures.length === 0,
       processed: rows.results?.length || 0,
       backedUp,
       skipped,
       failed: failures,
-      nextAfterId: lastId,
-      done: Number(remaining?.total || 0) === 0
+      nextAfterId,
+      done: failures.length === 0 && Number(remaining?.total || 0) === 0
     });
   }
 
