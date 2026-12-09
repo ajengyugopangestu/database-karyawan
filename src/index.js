@@ -747,10 +747,17 @@ async function handleApi(request, env) {
     await ensureGoogleDriveSchema(env);
     const stateHash = await sha256(state);
     const pending = await env.DB.prepare(
-      "SELECT state_hash FROM google_drive_oauth_states WHERE state_hash = ? AND expires_at > ? LIMIT 1"
+      "SELECT state_hash, user_id FROM google_drive_oauth_states WHERE state_hash = ? AND expires_at > ? LIMIT 1"
     ).bind(stateHash, new Date().toISOString()).first();
     if (!pending) return new Response("State OAuth tidak valid atau sudah kedaluwarsa. Silakan mulai koneksi ulang dari PeopleDesk.", { status: 400 });
+    // Pastikan akun Admin/HR yang memulai OAuth masih aktif saat callback kembali.
+    const initiatingUser = await env.DB.prepare(
+      "SELECT id, role, is_active FROM users WHERE id = ? LIMIT 1"
+    ).bind(pending.user_id).first();
     await env.DB.prepare("DELETE FROM google_drive_oauth_states WHERE state_hash = ?").bind(stateHash).run();
+    if (!initiatingUser || Number(initiatingUser.is_active) !== 1 || !["admin", "hr"].includes(initiatingUser.role)) {
+      return new Response("Akun yang memulai koneksi Google Drive sudah tidak aktif atau tidak memiliki izin Admin/HR.", { status: 403 });
+    }
 
     const redirectUri = String(env.GOOGLE_REDIRECT_URI || (url.origin + "/api/google-drive/callback"));
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
