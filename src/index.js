@@ -335,7 +335,7 @@ async function sendPasswordResetEmail(env, email, resetUrl, recipientName = "") 
           <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f1f5fb;border-radius:9px">
             <tr><td style="padding:17px 19px">
               <div style="font-size:13px;font-weight:700;color:#26344d;margin-bottom:8px">Informasi Keamanan</div>
-              <div style="font-size:12px;line-height:1.8;color:#475569">• Tautan berlaku selama <strong>15 menit</strong> sejak email ini dikirim.<br>• Tautan hanya dapat digunakan satu kali.<br>• Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.</div>
+              <div style="font-size:12px;line-height:1.8;color:#475569">• Tautan berlaku selama <strong>2 menit</strong> sejak email ini dikirim.<br>• Tautan hanya dapat digunakan satu kali.<br>• Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.</div>
             </td></tr>
           </table>
         </td></tr>
@@ -354,7 +354,7 @@ Kami menerima permintaan untuk mengatur ulang kata sandi akun PeopleDesk Anda.
 Buka tautan berikut untuk membuat kata sandi baru:
 ${resetUrl}
 
-Tautan berlaku selama 15 menit dan hanya dapat digunakan satu kali.
+Tautan berlaku selama 2 menit dan hanya dapat digunakan satu kali.
 Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.
 
 Email otomatis dari PeopleDesk. Mohon tidak membalas email ini.`;
@@ -819,7 +819,7 @@ async function handleApi(request, env) {
     if (matches.results.length !== 1) return json({ success: true, message: genericMessage });
     const account = matches.results[0];
     const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
-    const expiresAt = new Date(now + 15 * 60 * 1000).toISOString();
+    const expiresAt = new Date(now + 2 * 60 * 1000).toISOString();
     await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
     await env.DB.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
       .bind(account.id, await sha256(token), expiresAt).run();
