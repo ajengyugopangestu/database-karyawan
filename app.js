@@ -1103,16 +1103,30 @@ $("downloadQRCode").addEventListener("click", async () => {
     }
 
     try {
-        let blob;
-        if (canvas) {
-            blob = await new Promise((resolve, reject) => {
-                canvas.toBlob(value => value ? resolve(value) : reject(new Error("Gagal menyiapkan gambar QR.")), "image/png");
-            });
-        } else {
-            const response = await fetch(image.src, { cache: "no-store" });
-            if (!response.ok) throw new Error("Gambar QR tidak dapat diunduh.");
-            blob = await response.blob();
-        }
+        // Buat PNG dengan quiet zone putih agar kamera mudah mendeteksi QR.
+        // QR sumber tetap menggunakan token profil yang sama.
+        const source = canvas || image;
+        const sourceWidth = canvas ? canvas.width : (image.naturalWidth || image.width);
+        const sourceHeight = canvas ? canvas.height : (image.naturalHeight || image.height);
+        if (!sourceWidth || !sourceHeight) throw new Error("Ukuran QR Code tidak valid.");
+
+        const outputSize = 800;
+        const quietZone = 80; // 10% dari ukuran akhir; memberi ruang putih di semua sisi.
+        const qrSize = outputSize - quietZone * 2;
+        const exportCanvas = document.createElement("canvas");
+        exportCanvas.width = outputSize;
+        exportCanvas.height = outputSize;
+        const ctx = exportCanvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas unduhan QR tidak dapat dibuat.");
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, outputSize, outputSize);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(source, quietZone, quietZone, qrSize, qrSize);
+
+        const blob = await new Promise((resolve, reject) => {
+            exportCanvas.toBlob(value => value ? resolve(value) : reject(new Error("Gagal menyiapkan gambar QR.")), "image/png");
+        });
         const imageURL = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = imageURL;
@@ -1121,7 +1135,8 @@ $("downloadQRCode").addEventListener("click", async () => {
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(imageURL), 5000);
-        showToast("QR Code berhasil diunduh.");
+        showToast("QR Code berhasil diunduh dengan margin pemindaian.");
+
     } catch (error) {
         console.error("Download QR:", error);
         showToast(error.message || "QR Code tidak dapat disiapkan untuk diunduh.");
