@@ -10,7 +10,16 @@
   window.showPage=function(page){
     originalShowPage(page);
     if(page==="leave"){
-      $("pageTitle").textContent="Pengajuan Cuti";
+      $("pageTitle").textContent=manager()?"Manajemen Pengajuan Cuti":"Pengajuan Cuti";
+      const heading=document.querySelector("#leavePage > .welcome h2");
+      const description=document.querySelector("#leavePage > .welcome p");
+      if(manager()){
+        if(heading)heading.textContent="Manajemen Pengajuan Cuti";
+        if(description)description.textContent="Tinjau pengajuan cuti karyawan, pantau kuota, lalu setujui atau tolak pengajuan.";
+      }else{
+        if(heading)heading.textContent="Pengajuan Cuti Tahunan";
+        if(description)description.textContent="Ajukan cuti dan pantau sisa kuota cuti tahunan Anda.";
+      }
       prepareLeave();
       loadLeave().catch(e=>{
         $("leaveFormMessage").textContent=e.message||"Gagal memuat data cuti.";
