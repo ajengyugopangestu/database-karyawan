@@ -548,6 +548,81 @@ function jakartaDateTime(date = new Date()) {
   return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}` };
 }
 
+
+async function ensureGoogleDriveSchema(env) {
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS google_drive_integration (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      encrypted_refresh_token TEXT NOT NULL,
+      folder_id TEXT NOT NULL,
+      connected_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `).run();
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS google_drive_oauth_states (
+      state_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )
+  `).run();
+}
+
+async function googleDriveEncryptionKey(env) {
+  const encoded = String(env.GOOGLE_TOKEN_ENCRYPTION_KEY || "");
+  if (!encoded) throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY belum dikonfigurasi.");
+  const bytes = fromBase64url(encoded);
+  if (bytes.length !== 32) throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY harus berupa 32 byte base64url.");
+  return crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptGoogleDriveToken(env, token) {
+  const key = await googleDriveEncryptionKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(token));
+  return base64url(new Uint8Array([...iv, ...new Uint8Array(encrypted)]));
+}
+
+async function googleDriveAccessToken(env, refreshToken) {
+  const body = new URLSearchParams({
+    client_id: String(env.GOOGLE_CLIENT_ID || ""),
+    client_secret: String(env.GOOGLE_CLIENT_SECRET || ""),
+    refresh_token: refreshToken,
+    grant_type: "refresh_token"
+  });
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.access_token) {
+    throw new Error("Tidak dapat memperbarui akses Google Drive.");
+  }
+  return result.access_token;
+}
+
+async function createGoogleDriveBackupFolder(accessToken) {
+  const response = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + accessToken,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      name: "PeopleDesk Profile Photo Backup",
+      mimeType: "application/vnd.google-apps.folder"
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.id) {
+    console.error("Google Drive folder creation failed:", result.error?.message || response.status);
+    throw new Error("Folder cadangan Google Drive tidak dapat dibuat.");
+  }
+  return result.id;
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -561,6 +636,57 @@ async function handleApi(request, env) {
     return json({ success: false, message: "Origin tidak diizinkan." }, 403);
   }
 
+
+
+  // OAuth callback Google Drive harus diproses sebelum pemeriksaan sesi PeopleDesk.
+  if (path === "/api/google-drive/callback" && method === "GET") {
+    const oauthError = url.searchParams.get("error");
+    if (oauthError) return new Response("Otorisasi Google Drive dibatalkan. Silakan kembali ke PeopleDesk.", { status: 400 });
+    const code = String(url.searchParams.get("code") || "");
+    const state = String(url.searchParams.get("state") || "");
+    if (!code || !/^[A-Za-z0-9_-]{40,60}$/.test(state)) {
+      return new Response("Callback Google Drive tidak valid.", { status: 400 });
+    }
+    await ensureGoogleDriveSchema(env);
+    const stateHash = await sha256(state);
+    const pending = await env.DB.prepare(
+      "SELECT state_hash FROM google_drive_oauth_states WHERE state_hash = ? AND expires_at > ? LIMIT 1"
+    ).bind(stateHash, new Date().toISOString()).first();
+    if (!pending) return new Response("State OAuth tidak valid atau sudah kedaluwarsa. Silakan mulai koneksi ulang dari PeopleDesk.", { status: 400 });
+    await env.DB.prepare("DELETE FROM google_drive_oauth_states WHERE state_hash = ?").bind(stateHash).run();
+
+    const redirectUri = String(env.GOOGLE_REDIRECT_URI || (url.origin + "/api/google-drive/callback"));
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: String(env.GOOGLE_CLIENT_ID || ""),
+        client_secret: String(env.GOOGLE_CLIENT_SECRET || ""),
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code"
+      })
+    });
+    const tokenResult = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !tokenResult.refresh_token || !tokenResult.access_token) {
+      console.error("Google OAuth token exchange failed:", tokenResult.error || tokenResponse.status);
+      return new Response("Google tidak memberikan token yang diperlukan. Periksa konfigurasi OAuth dan coba hubungkan kembali.", { status: 502 });
+    }
+
+    const folderId = await createGoogleDriveBackupFolder(tokenResult.access_token);
+    const encryptedToken = await encryptGoogleDriveToken(env, tokenResult.refresh_token);
+    const now = new Date().toISOString();
+    await env.DB.prepare(`
+      INSERT INTO google_drive_integration (id, encrypted_refresh_token, folder_id, connected_at, updated_at)
+      VALUES (1, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET encrypted_refresh_token=excluded.encrypted_refresh_token,
+        folder_id=excluded.folder_id, updated_at=excluded.updated_at
+    `).bind(encryptedToken, folderId, now, now).run();
+    return new Response("Google Drive berhasil dihubungkan dengan PeopleDesk. Anda dapat menutup halaman ini.", {
+      status: 200,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+    });
+  }
 
   // Public password recovery endpoints. Responses do not reveal whether an email exists.
   if (path === "/api/forgot-password" && method === "POST") {
@@ -969,6 +1095,39 @@ async function handleApi(request, env) {
   // SEMUA ENDPOINT SETELAH INI MEMERLUKAN LOGIN
   const user = await currentUser(request, env);
   if (!user) return json({ success: false, message: "Silakan login." }, 401);
+
+  // Koneksi Google Drive hanya dapat dimulai oleh Admin/HR yang sudah login.
+  if (path === "/api/google-drive/connect" && method === "GET") {
+    if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat menghubungkan Google Drive." }, 403);
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return json({ success: false, message: "Konfigurasi OAuth Google belum lengkap." }, 503);
+    await ensureGoogleDriveSchema(env);
+    const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const now = new Date();
+    await env.DB.prepare("DELETE FROM google_drive_oauth_states WHERE expires_at <= ?").bind(now.toISOString()).run();
+    await env.DB.prepare("INSERT INTO google_drive_oauth_states (state_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+      .bind(await sha256(state), user.id, new Date(now.getTime() + 10 * 60 * 1000).toISOString(), now.toISOString()).run();
+    const redirectUri = String(env.GOOGLE_REDIRECT_URI || (url.origin + "/api/google-drive/callback"));
+    const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    authUrl.search = new URLSearchParams({
+      client_id: String(env.GOOGLE_CLIENT_ID),
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: "https://www.googleapis.com/auth/drive.file",
+      access_type: "offline",
+      prompt: "consent",
+      login_hint: "putranataadimandiri91@gmail.com",
+      state
+    }).toString();
+    return Response.redirect(authUrl.toString(), 302);
+  }
+
+  if (path === "/api/google-drive/status" && method === "GET") {
+    if (!canManage(user)) return json({ success: false, message: "Akses hanya untuk Admin/HR." }, 403);
+    await ensureGoogleDriveSchema(env);
+    const integration = await env.DB.prepare("SELECT folder_id, connected_at, updated_at FROM google_drive_integration WHERE id = 1").first();
+    return json({ success: true, connected: Boolean(integration), connectedAt: integration?.connected_at || null });
+  }
+
   // FOTO KARYAWAN DISIMPAN DI D1
   const employeePhotoMatch = path.match(/^\/api\/employees\/(\d+)\/photo$/);
   if (employeePhotoMatch && ["GET", "POST", "DELETE"].includes(method)) {
