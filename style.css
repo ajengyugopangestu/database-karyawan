@@ -962,3 +962,19 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .sidebar>*{flex-shrink:0}
 .sidebar::-webkit-scrollbar{width:5px}
 .sidebar::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:10px}
+
+
+/* Google Drive profile photo backup controls */
+.google-drive-body{padding:20px 22px}
+.google-drive-body>p:first-child{margin:0 0 15px;color:#64748b;font-size:12px;line-height:1.6}
+.drive-status{display:inline-flex;align-items:center;border-radius:20px;padding:6px 10px;font-size:10px;font-weight:700;white-space:nowrap;background:#f1f4f8;color:#64748b}
+.drive-status[data-state="connected"]{background:#e9f8f1;color:#168454}
+.drive-status[data-state="disconnected"]{background:#fff4e8;color:#a9681e}
+.drive-status[data-state="error"]{background:#fff0f0;color:#c34e4e}
+.drive-progress{margin-top:17px;padding:14px;background:#f7f9fc;border:1px solid var(--line);border-radius:9px}
+.drive-progress-track{height:8px;background:#e6ebf3;border-radius:20px;overflow:hidden}
+.drive-progress-track span{display:block;height:100%;width:0;background:#3569e8;border-radius:20px;transition:width .2s}
+.drive-progress p{margin:9px 0 0;color:#64748b;font-size:11px}
+.google-drive-body .settings-note{padding:12px 0 0;margin:0;line-height:1.6}
+.google-drive-body .form-error{padding:0;margin-top:10px}
+@media(max-width:700px){.google-drive-body{padding:17px}.google-drive-body .inline-actions{display:flex;flex-wrap:wrap}.google-drive-body .inline-actions .btn{flex:1 1 145px}}
