@@ -128,9 +128,9 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
    if(qr){const qx=bx+190,qy=top+740,qs=300;ctx.beginPath();ctx.roundRect(qx-22,qy-22,qs+44,qs+44,30);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(qr,qx,qy,qs,qs);
     ctx.beginPath();ctx.roundRect(qx+qs/2-42,qy+qs/2-42,84,84,15);ctx.fillStyle="#fff";ctx.fill();if(logo){ctx.drawImage(logo,qx+qs/2-34,qy+qs/2-34,68,68);}else{throw new Error("Logo perusahaan tidak tersedia untuk QR Code.");}}
   }
-  ctx.beginPath();ctx.roundRect(bx+178,top+1070,324,56,28);ctx.fillStyle="#0b3b81";ctx.fill();
-  drawCardFitText(ctx,"SCAN FOR PROFILE",bx+340,top+1098,290,"bold 19px Arial","#fff","center");
-  drawCardSkyline(ctx,bx,top+1108,W,80);
+  ctx.beginPath();ctx.roundRect(bx+178,top+1060,324,58,29);ctx.fillStyle="#0b3b81";ctx.fill();
+  drawCardFitText(ctx,"SCAN FOR PROFILE",bx+340,top+1089,290,"bold 19px Arial","#fff","center");
+  // Keep the area above the footer clean; no decorative skyline behind the scan label.
   ctx.fillStyle=deep;ctx.fillRect(bx,top+1132,W,76);
   drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI  |  HUMAN RESOURCES",bx+W/2,top+1170,620,"bold 17px Arial","#fff","center");
   ctx.restore();
