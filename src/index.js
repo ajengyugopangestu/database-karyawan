@@ -1289,6 +1289,75 @@ async function handleApi(request, env) {
     });
   }
 
+  // RESTORE FOTO PROFIL DARI GOOGLE DRIVE — ADMIN ONLY
+  if (path === "/api/google-drive/restore-profile-photos" && method === "POST") {
+    if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat memulihkan foto profil." }, 403);
+    await ensureGoogleDriveSchema(env);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (
+      employee_id INTEGER PRIMARY KEY,
+      data_url TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
+    const integration = await env.DB.prepare("SELECT encrypted_refresh_token FROM google_drive_integration WHERE id = 1").first();
+    if (!integration) return json({ success: false, message: "Google Drive belum terhubung. Restore foto dibatalkan." }, 409);
+    const body = await readBody(request);
+    const employees = body?.employees;
+    if (!Array.isArray(employees) || employees.length < 1 || employees.length > 10) {
+      return json({ success: false, message: "Batch restore harus berisi 1 sampai 10 data karyawan." }, 400);
+    }
+    let restored = 0, skipped = 0;
+    const failed = [];
+    let accessToken;
+    try {
+      const refreshToken = await decryptGoogleDriveToken(env, integration.encrypted_refresh_token);
+      accessToken = await googleDriveAccessToken(env, refreshToken);
+    } catch (error) {
+      return json({ success: false, message: error.message || "Akses Google Drive gagal." }, 502);
+    }
+    for (const item of employees) {
+      const employeeId = Number(item?.id);
+      const employeeNik = String(item?.nik || "").trim();
+      if (!Number.isSafeInteger(employeeId) || employeeId < 1 || !employeeNik || employeeNik.length > 30) {
+        failed.push({ id: item?.id ?? null, reason: "Identitas karyawan pada file backup tidak valid." });
+        continue;
+      }
+      try {
+        // Cocokkan ID internal DAN ID Employee dari file backup sebelum foto ditulis.
+        const employee = await env.DB.prepare("SELECT id, nik FROM employees WHERE id = ?").bind(employeeId).first();
+        if (!employee || String(employee.nik || "").trim() !== employeeNik) {
+          failed.push({ id: employeeId, nik: employeeNik, reason: "Data karyawan hasil restore tidak cocok dengan ID Employee pada backup." });
+          continue;
+        }
+        const photoFile = await env.DB.prepare("SELECT file_id, mime_type FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
+        if (!photoFile?.file_id) { skipped++; continue; }
+        const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(photoFile.file_id) + "?alt=media", {
+          headers: { "Authorization": "Bearer " + accessToken }
+        });
+        if (!response.ok) throw new Error("Google Drive tidak dapat mengunduh file foto (HTTP " + response.status + ").");
+        const mimeType = String(response.headers.get("Content-Type") || photoFile.mime_type || "").split(";")[0].toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) throw new Error("Format foto di Google Drive tidak didukung.");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (!bytes.length || bytes.length > 480000) throw new Error("Ukuran foto melebihi batas penyimpanan PeopleDesk.");
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+        }
+        const dataUrl = "data:" + mimeType + ";base64," + btoa(binary);
+        if (dataUrl.length > 650000) throw new Error("Data foto melebihi batas penyimpanan PeopleDesk.");
+        await env.DB.prepare(`INSERT INTO employee_photos (employee_id, data_url, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(employee_id) DO UPDATE SET data_url=excluded.data_url, updated_at=excluded.updated_at`)
+          .bind(employeeId, dataUrl, new Date().toISOString()).run();
+        restored++;
+      } catch (error) {
+        console.error("Google Drive profile photo restore failed:", employeeId, error.message);
+        failed.push({ id: employeeId, nik: employeeNik, reason: error.message || "Pemulihan foto gagal." });
+      }
+    }
+    return json({ success: failed.length === 0, restored, skipped, failed });
+  }
+
   // FOTO KARYAWAN DISIMPAN DI D1
   const employeePhotoMatch = path.match(/^\/api\/employees\/(\d+)\/photo$/);
   if (employeePhotoMatch && ["GET", "POST", "DELETE"].includes(method)) {
