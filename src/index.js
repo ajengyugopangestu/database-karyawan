@@ -800,7 +800,7 @@ async function handleApi(request, env) {
     const email = String(body?.email || "").trim().toLowerCase();
     const otp = String(body?.otp || "").trim();
     if (!validEmail(email)) return json({ success: false, message: "Alamat email tidak valid." }, 400);
-    if (!/^\\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
+    if (!/^\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
     const account = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 1").bind(email).first();
     if (!account) return json({ success: false, message: "Kode OTP salah atau sudah kedaluwarsa." }, 400);
     const record = await env.DB.prepare("SELECT id, otp_hash, expires_at, attempts FROM password_reset_otps WHERE user_id = ?").bind(account.id).first();
