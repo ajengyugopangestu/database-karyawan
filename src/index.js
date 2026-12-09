@@ -291,6 +291,15 @@ async function ensurePasswordRecoverySchema(env) {
     attempts INTEGER NOT NULL DEFAULT 0,
     window_started_at INTEGER NOT NULL
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_otps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    otp_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`).run();
 }
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()) && String(value || "").trim().length <= 254;
@@ -301,101 +310,43 @@ function escapeEmailHtml(value) {
   })[character]);
 }
 
-async function sendPasswordResetEmail(env, email, resetUrl, recipientName = "") {
+async function sendPasswordResetOtp(env, email, otp, recipientName = "") {
   if (!env.GAS_EMAIL_URL || !env.GAS_EMAIL_SECRET) {
     throw new Error("Layanan email Gmail belum dikonfigurasi.");
   }
   const safeName = escapeEmailHtml(recipientName.trim() || "Pengguna PeopleDesk");
-  const safeResetUrl = escapeEmailHtml(resetUrl);
-  const subject = "Permintaan Reset Password PeopleDesk";
-  const html = `<!doctype html>
-<html lang="id">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background-color:#f3f6fb;font-family:Arial,Helvetica,sans-serif;color:#26344d">
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f3f6fb;padding:32px 12px">
-    <tr><td align="center">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:600px;background-color:#ffffff;border-radius:14px;overflow:hidden">
-        <tr><td align="center" style="background-color:#172b4d;padding:28px 24px">
-          <div style="font-size:27px;line-height:1.2;font-weight:700;letter-spacing:.3px;color:#ffffff">PeopleDesk</div>
-          <div style="margin-top:7px;font-size:10px;letter-spacing:2px;color:#dce7ff">HUMAN RESOURCE INFORMATION SYSTEM</div>
+  const subject = "Kode OTP Reset Password PeopleDesk";
+  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"></head>
+  <body style="margin:0;padding:28px;background:#f3f6fb;font-family:Arial,sans-serif;color:#26344d">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;overflow:hidden">
+        <tr><td align="center" style="background:#172b4d;padding:26px;color:#fff"><div style="font-size:26px;font-weight:bold">PeopleDesk</div><div style="font-size:10px;letter-spacing:2px;margin-top:6px">HUMAN RESOURCE INFORMATION SYSTEM</div></td></tr>
+        <tr><td style="padding:32px">
+          <h2 style="margin:0 0 16px;color:#172b4d">Kode Verifikasi Reset Password</h2>
+          <p>Halo <strong>${safeName}</strong>,</p>
+          <p>Gunakan kode berikut untuk mengatur ulang password akun PeopleDesk Anda:</p>
+          <div style="margin:26px 0;padding:18px;text-align:center;background:#f1f5fb;border-radius:10px;font-size:34px;font-weight:bold;letter-spacing:10px;color:#172b4d">${otp}</div>
+          <p style="font-size:13px;color:#475569;line-height:1.7">Kode berlaku selama <strong>2 menit</strong>, hanya dapat digunakan satu kali, dan maksimal 5 kali percobaan. Jangan bagikan kode ini kepada siapa pun.</p>
+          <p style="font-size:13px;color:#64748b">Jika Anda tidak meminta reset password, abaikan email ini.</p>
         </td></tr>
-        <tr><td style="padding:36px 34px 24px">
-          <div style="font-size:22px;line-height:1.3;font-weight:700;color:#172b4d">Reset Password</div>
-          <p style="margin:22px 0 10px;font-size:15px;line-height:1.7">Halo <strong>${safeName}</strong>,</p>
-          <p style="margin:0 0 22px;font-size:14px;line-height:1.8;color:#475569">Kami menerima permintaan untuk mengatur ulang kata sandi akun PeopleDesk Anda. Klik tombol di bawah ini untuk membuat kata sandi baru.</p>
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:26px auto">
-            <tr><td align="center" bgcolor="#3569e8" style="border-radius:8px">
-              <a href="${safeResetUrl}" style="display:inline-block;padding:14px 26px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;border-radius:8px">Atur Ulang Password</a>
-            </td></tr>
-          </table>
-          <p style="margin:20px 0 0;font-size:12px;line-height:1.7;color:#64748b">Jika tombol tidak dapat dibuka, salin dan tempel tautan berikut ke browser Anda:</p>
-          <p style="margin:7px 0 0;font-size:12px;line-height:1.7;word-break:break-all"><a href="${safeResetUrl}" style="color:#3569e8">${safeResetUrl}</a></p>
-        </td></tr>
-        <tr><td style="padding:0 34px 30px">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f1f5fb;border-radius:9px">
-            <tr><td style="padding:17px 19px">
-              <div style="font-size:13px;font-weight:700;color:#26344d;margin-bottom:8px">Informasi Keamanan</div>
-              <div style="font-size:12px;line-height:1.8;color:#475569">• Tautan berlaku selama <strong>2 menit</strong> sejak email ini dikirim.<br>• Tautan hanya dapat digunakan satu kali.<br>• Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.</div>
-            </td></tr>
-          </table>
-        </td></tr>
-        <tr><td align="center" style="background-color:#f8fafc;border-top:1px solid #e8edf5;padding:20px 24px">
-          <div style="font-size:12px;color:#64748b;line-height:1.7">Email otomatis dari <strong style="color:#172b4d">PeopleDesk</strong>.<br>Mohon tidak membalas email ini.</div>
-          <div style="margin-top:8px;font-size:11px;color:#94a3b8">© ${new Date().getFullYear()} PeopleDesk. All rights reserved.</div>
-        </td></tr>
+        <tr><td style="padding:18px;text-align:center;background:#f8fafc;color:#64748b;font-size:12px">Email otomatis dari PeopleDesk - PT Putranata Adi Mandiri.</td></tr>
       </table>
-    </td></tr>
-  </table>
-</body></html>`;
-  const textBody = `Halo ${recipientName.trim() || "Pengguna PeopleDesk"},
-
-Kami menerima permintaan untuk mengatur ulang kata sandi akun PeopleDesk Anda.
-
-Buka tautan berikut untuk membuat kata sandi baru:
-${resetUrl}
-
-Tautan berlaku selama 2 menit dan hanya dapat digunakan satu kali.
-Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.
-
-Email otomatis dari PeopleDesk. Mohon tidak membalas email ini.`;
+    </td></tr></table>
+  </body></html>`;
+  const textBody = `Halo ${recipientName.trim() || "Pengguna PeopleDesk"},\n\nKode OTP reset password PeopleDesk Anda: ${otp}\n\nKode berlaku selama 2 menit, hanya dapat digunakan satu kali, dan maksimal 5 kali percobaan. Jangan bagikan kode ini kepada siapa pun.\n\nJika Anda tidak meminta reset password, abaikan email ini.`;
   const response = await fetch(env.GAS_EMAIL_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      token: env.GAS_EMAIL_SECRET,
-      to: email,
-      subject,
-      htmlBody: html,
-      textBody
-    }),
+    body: JSON.stringify({ token: env.GAS_EMAIL_SECRET, to: email, subject, htmlBody: html, textBody }),
     redirect: "follow"
   });
-  if (!response.ok) {
-    console.error("Gmail Apps Script HTTP error:", response.status);
-    throw new Error("Pengiriman email reset password gagal.");
-  }
+  if (!response.ok) throw new Error("Pengiriman email OTP gagal: HTTP " + response.status);
   const responseText = await response.text();
   let result;
-  try {
-    result = JSON.parse(responseText);
-  } catch {
-    console.error("Gmail Apps Script returned a non-JSON response:", {
-      status: response.status,
-      contentType: response.headers.get("content-type") || "",
-      bodyPreview: responseText.slice(0, 500)
-    });
-    throw new Error("Respons layanan email tidak valid.");
-  }
-  if (result?.success !== true) {
-    console.error("Gmail Apps Script rejected email request:", {
-      status: response.status,
-      message: String(result?.message || "No error message returned").slice(0, 300)
-    });
-    throw new Error("Pengiriman email reset password gagal.");
-  }
-  console.log("Password reset email accepted by Gmail Apps Script.");
+  try { result = JSON.parse(responseText); }
+  catch { throw new Error("Respons layanan Gmail tidak valid."); }
+  if (!result || result.success !== true) throw new Error(result?.message || "Gmail menolak pengiriman OTP.");
 }
-
 async function ensureLoginAttemptsTable(env) {
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS login_attempts (
@@ -797,13 +748,13 @@ async function handleApi(request, env) {
     });
   }
 
-  // Public password recovery endpoints. Responses do not reveal whether an email exists.
+  // Public password recovery endpoints using email OTP.
   if (path === "/api/forgot-password" && method === "POST") {
     await ensurePasswordRecoverySchema(env);
     const body = await readBody(request);
     const email = String(body?.email || "").trim().toLowerCase();
     if (!validEmail(email)) return json({ success: false, message: "Masukkan alamat email yang valid." }, 400);
-    const genericMessage = "Jika email tersebut terdaftar pada akun PeopleDesk, tautan pemulihan akan dikirim. Periksa inbox atau folder spam.";
+    const genericMessage = "Jika email tersebut terdaftar pada akun PeopleDesk, kode OTP akan dikirim. Periksa inbox atau folder spam.";
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const attemptKey = await sha256(ip + "|" + email);
     const now = Date.now();
@@ -818,20 +769,19 @@ async function handleApi(request, env) {
     const matches = await env.DB.prepare("SELECT id, full_name FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 2").bind(email).all();
     if (matches.results.length !== 1) return json({ success: true, message: genericMessage });
     const account = matches.results[0];
-    const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const priorOtp = await env.DB.prepare("SELECT created_at FROM password_reset_otps WHERE user_id = ?").bind(account.id).first();
+    if (priorOtp && now - Date.parse(priorOtp.created_at) < 60 * 1000) return json({ success: true, message: genericMessage });
+    const otp = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
     const expiresAt = new Date(now + 2 * 60 * 1000).toISOString();
-    await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
-    await env.DB.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
-      .bind(account.id, await sha256(token), expiresAt).run();
-    const baseUrl = String(env.APP_BASE_URL || url.origin).replace(/\/+$/, "");
-    const resetUrl = baseUrl + "/?resetToken=" + encodeURIComponent(token);
+    const createdAt = new Date(now).toISOString();
+    const otpHash = await sha256(account.id + "|" + otp);
+    await env.DB.prepare("INSERT INTO password_reset_otps (user_id, otp_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(user_id) DO UPDATE SET otp_hash=excluded.otp_hash, expires_at=excluded.expires_at, attempts=0, created_at=excluded.created_at")
+      .bind(account.id, otpHash, expiresAt, createdAt).run();
     try {
-      await sendPasswordResetEmail(env, email, resetUrl, account.full_name || "");
+      await sendPasswordResetOtp(env, email, otp, account.full_name || "");
     } catch (error) {
-      await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(account.id).run();
-      console.error("Password recovery email could not be sent:", error.message);
-      // Keep the public response identical whether the account exists or delivery fails.
-      return json({ success: true, message: genericMessage });
+      await env.DB.prepare("DELETE FROM password_reset_otps WHERE user_id = ?").bind(account.id).run();
+      console.error("Password recovery OTP could not be sent:", error.message);
     }
     return json({ success: true, message: genericMessage });
   }
@@ -839,23 +789,30 @@ async function handleApi(request, env) {
   if (path === "/api/reset-password" && method === "POST") {
     await ensurePasswordRecoverySchema(env);
     const body = await readBody(request);
-    const token = String(body?.token || "");
+    const email = String(body?.email || "").trim().toLowerCase();
+    const otp = String(body?.otp || "").trim();
     const password = String(body?.password || "");
-    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return json({ success: false, message: "Tautan reset password tidak valid atau sudah kedaluwarsa." }, 400);
+    if (!validEmail(email)) return json({ success: false, message: "Alamat email tidak valid." }, 400);
+    if (!/^\\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
     if (password.length < 8 || password.length > 128) return json({ success: false, message: "Password baru harus terdiri dari 8–128 karakter." }, 400);
-    const tokenHash = await sha256(token);
-    const now = new Date().toISOString();
-    const reset = await env.DB.prepare(`SELECT t.id, t.user_id FROM password_reset_tokens t
-      JOIN users u ON u.id = t.user_id
-      WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ? AND u.is_active = 1 LIMIT 1`)
-      .bind(tokenHash, now).first();
-    if (!reset) return json({ success: false, message: "Tautan reset password tidak valid atau sudah kedaluwarsa." }, 400);
-    const consumed = await env.DB.prepare("UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > ?")
-      .bind(now, reset.id, now).run();
-    if (Number(consumed.meta?.changes || 0) !== 1) return json({ success: false, message: "Tautan reset password sudah digunakan atau kedaluwarsa." }, 400);
-    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), reset.user_id).run();
-    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(reset.user_id).run();
-    await env.DB.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? AND id <> ?").bind(reset.user_id, reset.id).run();
+    const account = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 1").bind(email).first();
+    if (!account) return json({ success: false, message: "Kode OTP salah atau sudah kedaluwarsa." }, 400);
+    const record = await env.DB.prepare("SELECT id, otp_hash, expires_at, attempts FROM password_reset_otps WHERE user_id = ?").bind(account.id).first();
+    if (!record || Date.parse(record.expires_at) <= Date.now() || Number(record.attempts) >= 5) {
+      await env.DB.prepare("DELETE FROM password_reset_otps WHERE user_id = ?").bind(account.id).run();
+      return json({ success: false, message: "Kode OTP salah atau sudah kedaluwarsa. Silakan minta kode baru." }, 400);
+    }
+    const candidateHash = await sha256(account.id + "|" + otp);
+    if (candidateHash !== record.otp_hash) {
+      const nextAttempts = Number(record.attempts) + 1;
+      if (nextAttempts >= 5) await env.DB.prepare("DELETE FROM password_reset_otps WHERE user_id = ?").bind(account.id).run();
+      else await env.DB.prepare("UPDATE password_reset_otps SET attempts = ? WHERE id = ?").bind(nextAttempts, record.id).run();
+      return json({ success: false, message: nextAttempts >= 5 ? "Batas percobaan OTP tercapai. Silakan minta kode baru." : "Kode OTP salah. Sisa percobaan: " + (5 - nextAttempts) + "." }, 400);
+    }
+    const consumed = await env.DB.prepare("DELETE FROM password_reset_otps WHERE id = ? AND otp_hash = ?").bind(record.id, candidateHash).run();
+    if (Number(consumed.meta?.changes || 0) !== 1) return json({ success: false, message: "Kode OTP sudah digunakan atau tidak valid." }, 400);
+    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), account.id).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(account.id).run();
     return json({ success: true, message: "Password berhasil diperbarui. Silakan masuk menggunakan password baru." }, 200, { "Set-Cookie": clearCookie() });
   }
 
