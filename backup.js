@@ -22,13 +22,13 @@
   restore.addEventListener("click", async () => {
     const selected = file.files?.[0]; if (!selected) return;
     if (selected.size > 10000000) { message("Ukuran file melebihi batas 10 MB.", true); return; }
-    if (!window.confirm("PERINGATAN: Restore akan mengganti data PeopleDesk dengan isi file backup. Foto profil tidak termasuk dalam backup dan tidak dipulihkan. Akun Admin yang sedang login akan dipertahankan. Lanjutkan?")) return;
+    if (!window.confirm("PERINGATAN: Restore akan mengganti data PeopleDesk dengan isi file backup. Foto profil dan bukti foto absensi tidak termasuk dalam backup dan tidak dipulihkan. Akun Admin yang sedang login akan dipertahankan. Lanjutkan?")) return;
     restore.disabled = true; download.disabled = true; message("Memvalidasi dan memulihkan data (tanpa foto profil). Jangan tutup halaman...");
     try {
       const response = await fetch("/api/admin/restore", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: await selected.text() });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.message || "Restore gagal.");
-      window.alert("Restore data berhasil. Foto profil tidak dipulihkan. Halaman akan dimuat ulang.");
+      window.alert("Restore data berhasil. Foto profil dan bukti foto absensi tidak dipulihkan. Halaman akan dimuat ulang.");
       window.location.reload();
     } catch (error) { message(error.message || "Restore gagal.", true); }
     finally { restore.disabled = !file.files?.length; download.disabled = false; }
