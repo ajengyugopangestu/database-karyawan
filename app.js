@@ -759,14 +759,12 @@ function renderEmployees() {
                     ${escapeHTML(e.status)}
                 </span>
             </td>
-            <td>
+            <td data-manage-only>
                 <div class="actions">
                     <button class="action-btn detail"
                         data-detail="${escapeHTML(e.id)}">Detail Karyawan</button>
-                    ${canManageEmployees ? `
                     <button class="action-btn" data-edit="${escapeHTML(e.id)}">Edit</button>
                     <button class="action-btn delete" data-delete="${escapeHTML(e.id)}">Hapus</button>
-                    ` : ""}
                 </div>
             </td>
         </tr>
@@ -879,6 +877,10 @@ function readForm() {
 // ======================================
 
 function openDetail(employee) {
+    if (!canManageEmployees) {
+        showToast("Detail karyawan hanya dapat diakses oleh Admin/HR. Lihat data pribadi Anda melalui menu Profil Saya.");
+        return;
+    }
     detailEmployeeId = employee.id;
 
     const detailAvatar = $("detailAvatar");
@@ -1090,32 +1092,39 @@ $("hideQRCode").addEventListener("click", () => {
     $("qrcodePanel").hidden = true;
 });
 
-$("downloadQRCode").addEventListener("click", () => {
+$("downloadQRCode").addEventListener("click", async () => {
     const qrContainer = $("employeeQRCode");
     const canvas = qrContainer.querySelector("canvas");
     const image = qrContainer.querySelector("img");
-    let imageURL = image?.src || "";
-    if (canvas) {
-        try {
-            imageURL = canvas.toDataURL("image/png");
-        } catch (error) {
-            showToast("QR Code tidak dapat disiapkan untuk diunduh.");
-            return;
-        }
-    }
-
-    if (!imageURL) {
+    if (!canvas && !image) {
         showToast("Generate QR Code terlebih dahulu!");
         return;
     }
 
-    const link = document.createElement("a");
-    link.href = imageURL;
-    link.download = "QR_Karyawan_" + $("qrcodeNumber").textContent + ".png";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    showToast("QR Code berhasil diunduh!");
+    try {
+        let blob;
+        if (canvas) {
+            blob = await new Promise((resolve, reject) => {
+                canvas.toBlob(value => value ? resolve(value) : reject(new Error("Gagal menyiapkan gambar QR.")), "image/png");
+            });
+        } else {
+            const response = await fetch(image.src, { cache: "no-store" });
+            if (!response.ok) throw new Error("Gambar QR tidak dapat diunduh.");
+            blob = await response.blob();
+        }
+        const imageURL = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = imageURL;
+        link.download = "QR_Karyawan_" + $("qrcodeNumber").textContent + ".png";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(imageURL), 5000);
+        showToast("QR Code berhasil diunduh.");
+    } catch (error) {
+        console.error("Download QR:", error);
+        showToast(error.message || "QR Code tidak dapat disiapkan untuk diunduh.");
+    }
 });
 
 // ======================================
