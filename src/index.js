@@ -300,6 +300,14 @@ async function ensurePasswordRecoverySchema(env) {
     created_at TEXT NOT NULL,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS password_reset_verified (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`).run();
 }
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim()) && String(value || "").trim().length <= 254;
@@ -786,15 +794,13 @@ async function handleApi(request, env) {
     return json({ success: true, message: genericMessage });
   }
 
-  if (path === "/api/reset-password" && method === "POST") {
+  if (path === "/api/verify-reset-otp" && method === "POST") {
     await ensurePasswordRecoverySchema(env);
     const body = await readBody(request);
     const email = String(body?.email || "").trim().toLowerCase();
     const otp = String(body?.otp || "").trim();
-    const password = String(body?.password || "");
     if (!validEmail(email)) return json({ success: false, message: "Alamat email tidak valid." }, 400);
-    if (!/^\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
-    if (password.length < 8 || password.length > 128) return json({ success: false, message: "Password baru harus terdiri dari 8–128 karakter." }, 400);
+    if (!/^\\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
     const account = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 1").bind(email).first();
     if (!account) return json({ success: false, message: "Kode OTP salah atau sudah kedaluwarsa." }, 400);
     const record = await env.DB.prepare("SELECT id, otp_hash, expires_at, attempts FROM password_reset_otps WHERE user_id = ?").bind(account.id).first();
@@ -811,8 +817,33 @@ async function handleApi(request, env) {
     }
     const consumed = await env.DB.prepare("DELETE FROM password_reset_otps WHERE id = ? AND otp_hash = ?").bind(record.id, candidateHash).run();
     if (Number(consumed.meta?.changes || 0) !== 1) return json({ success: false, message: "Kode OTP sudah digunakan atau tidak valid." }, 400);
-    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), account.id).run();
-    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(account.id).run();
+    const random = crypto.getRandomValues(new Uint8Array(32));
+    const resetToken = Array.from(random, byte => byte.toString(16).padStart(2, "0")).join("");
+    const tokenHash = await sha256(String(env.GAS_EMAIL_SECRET) + "|verified|" + resetToken);
+    const createdAt = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+    await env.DB.prepare("DELETE FROM password_reset_verified WHERE user_id = ?").bind(account.id).run();
+    await env.DB.prepare("INSERT INTO password_reset_verified (user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)").bind(account.id, tokenHash, expiresAt, createdAt).run();
+    return json({ success: true, message: "Kode OTP berhasil diverifikasi. Silakan buat password baru.", resetToken });
+  }
+
+  if (path === "/api/reset-password" && method === "POST") {
+    await ensurePasswordRecoverySchema(env);
+    const body = await readBody(request);
+    const resetToken = String(body?.resetToken || "");
+    const password = String(body?.password || "");
+    if (!/^[a-f0-9]{64}$/.test(resetToken)) return json({ success: false, message: "Sesi verifikasi tidak valid. Silakan ulangi proses OTP." }, 400);
+    if (password.length < 8 || password.length > 128) return json({ success: false, message: "Password baru harus terdiri dari 8–128 karakter." }, 400);
+    const tokenHash = await sha256(String(env.GAS_EMAIL_SECRET) + "|verified|" + resetToken);
+    const record = await env.DB.prepare("SELECT id, user_id, expires_at FROM password_reset_verified WHERE token_hash = ?").bind(tokenHash).first();
+    if (!record || Date.parse(record.expires_at) <= Date.now()) {
+      if (record) await env.DB.prepare("DELETE FROM password_reset_verified WHERE id = ?").bind(record.id).run();
+      return json({ success: false, message: "Sesi verifikasi sudah kedaluwarsa. Silakan minta OTP baru." }, 400);
+    }
+    const consumed = await env.DB.prepare("DELETE FROM password_reset_verified WHERE id = ? AND token_hash = ?").bind(record.id, tokenHash).run();
+    if (Number(consumed.meta?.changes || 0) !== 1) return json({ success: false, message: "Sesi verifikasi sudah digunakan atau tidak valid." }, 400);
+    await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(password), record.user_id).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(record.user_id).run();
     return json({ success: true, message: "Password berhasil diperbarui. Silakan masuk menggunakan password baru." }, 200, { "Set-Cookie": clearCookie() });
   }
 
