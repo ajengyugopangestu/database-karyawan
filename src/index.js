@@ -1174,6 +1174,8 @@ async function handleApi(request, env) {
     if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat menghubungkan Google Drive." }, 403);
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return json({ success: false, message: "Konfigurasi OAuth Google belum lengkap." }, 503);
     await ensureGoogleDriveSchema(env);
+    try { await googleDriveEncryptionKey(env); }
+    catch (error) { return json({ success: false, message: error.message }, 503); }
     const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
     const now = new Date();
     await env.DB.prepare("DELETE FROM google_drive_oauth_states WHERE expires_at <= ?").bind(now.toISOString()).run();
