@@ -13,7 +13,7 @@
       const href = URL.createObjectURL(blob), link = document.createElement("a");
       link.href = href; link.download = "peopledesk-backup-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
       document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(href);
-      message("Backup berhasil diunduh. Simpan file di lokasi aman.");
+      message("Backup berhasil diunduh (tanpa foto profil). Simpan file di lokasi aman.");
       if (typeof showToast === "function") showToast("Backup berhasil dibuat.");
     } catch (error) { message(error.message || "Backup gagal.", true); }
     finally { download.disabled = false; }
@@ -21,14 +21,14 @@
   file.addEventListener("change", () => { restore.disabled = !file.files?.length; message(file.files?.[0] ? "File dipilih: " + file.files[0].name : ""); });
   restore.addEventListener("click", async () => {
     const selected = file.files?.[0]; if (!selected) return;
-    if (selected.size > 1500000) { message("Ukuran file melebihi batas 1,5 MB.", true); return; }
-    if (!window.confirm("PERINGATAN: Restore akan mengganti data PeopleDesk dengan isi file backup. Akun Admin yang sedang login akan dipertahankan. Lanjutkan?")) return;
-    restore.disabled = true; download.disabled = true; message("Memvalidasi dan memulihkan database. Jangan tutup halaman...");
+    if (selected.size > 10000000) { message("Ukuran file melebihi batas 10 MB.", true); return; }
+    if (!window.confirm("PERINGATAN: Restore akan mengganti data PeopleDesk dengan isi file backup. Foto profil tidak termasuk dalam backup dan tidak dipulihkan. Akun Admin yang sedang login akan dipertahankan. Lanjutkan?")) return;
+    restore.disabled = true; download.disabled = true; message("Memvalidasi dan memulihkan data (tanpa foto profil). Jangan tutup halaman...");
     try {
       const response = await fetch("/api/admin/restore", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: await selected.text() });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.message || "Restore gagal.");
-      window.alert("Restore berhasil. Halaman akan dimuat ulang.");
+      window.alert("Restore data berhasil. Foto profil tidak dipulihkan. Halaman akan dimuat ulang.");
       window.location.reload();
     } catch (error) { message(error.message || "Restore gagal.", true); }
     finally { restore.disabled = !file.files?.length; download.disabled = false; }
