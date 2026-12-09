@@ -567,6 +567,14 @@ async function ensureGoogleDriveSchema(env) {
       created_at TEXT NOT NULL
     )
   `).run();
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS google_drive_photo_files (
+      employee_id INTEGER PRIMARY KEY,
+      file_id TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `).run();
 }
 
 async function googleDriveEncryptionKey(env) {
@@ -601,6 +609,71 @@ async function googleDriveAccessToken(env, refreshToken) {
     throw new Error("Tidak dapat memperbarui akses Google Drive.");
   }
   return result.access_token;
+}
+
+
+async function decryptGoogleDriveToken(env, encryptedToken) {
+  const packed = fromBase64url(String(encryptedToken || ""));
+  if (packed.length <= 12) throw new Error("Token Google Drive terenkripsi tidak valid.");
+  const iv = packed.slice(0, 12);
+  const ciphertext = packed.slice(12);
+  const key = await googleDriveEncryptionKey(env);
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+  return new TextDecoder().decode(plaintext);
+}
+
+async function uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl) {
+  const match = String(dataUrl || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error("Format foto profil tidak valid untuk backup.");
+  const mimeType = match[1];
+  const extension = mimeType === "image/jpeg" ? "jpg" : mimeType.split("/")[1];
+  const bytes = Uint8Array.from(atob(match[2]), character => character.charCodeAt(0));
+  const refreshToken = await decryptGoogleDriveToken(env, integration.encrypted_refresh_token);
+  const accessToken = await googleDriveAccessToken(env, refreshToken);
+  const boundary = "peopledesk_" + base64url(crypto.getRandomValues(new Uint8Array(18)));
+  const metadata = JSON.stringify({
+    name: "employee-" + employeeId + "-" + Date.now() + "." + extension,
+    mimeType,
+    parents: [integration.folder_id],
+    appProperties: { peopledeskEmployeeId: String(employeeId) }
+  });
+  const encoder = new TextEncoder();
+  const prefix = encoder.encode(
+    "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" +
+    metadata + "\r\n--" + boundary + "\r\nContent-Type: " + mimeType + "\r\n\r\n"
+  );
+  const suffix = encoder.encode("\r\n--" + boundary + "--");
+  const body = new Uint8Array(prefix.length + bytes.length + suffix.length);
+  body.set(prefix, 0);
+  body.set(bytes, prefix.length);
+  body.set(suffix, prefix.length + bytes.length);
+  const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + accessToken,
+      "Content-Type": "multipart/related; boundary=" + boundary
+    },
+    body
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.id) {
+    console.error("Google Drive photo upload failed:", result.error?.message || response.status);
+    throw new Error("Backup foto ke Google Drive gagal.");
+  }
+  return { fileId: result.id, mimeType };
+}
+
+async function deleteGoogleDriveFile(env, integration, fileId) {
+  if (!fileId) return;
+  const refreshToken = await decryptGoogleDriveToken(env, integration.encrypted_refresh_token);
+  const accessToken = await googleDriveAccessToken(env, refreshToken);
+  const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId), {
+    method: "DELETE",
+    headers: { "Authorization": "Bearer " + accessToken }
+  });
+  if (!response.ok && response.status !== 404) {
+    console.error("Google Drive old photo cleanup failed:", response.status);
+  }
 }
 
 async function createGoogleDriveBackupFolder(accessToken) {
@@ -1165,7 +1238,35 @@ async function handleApi(request, env) {
     const body = await readBody(request); const dataUrl = String(body?.dataUrl || "");
     if (dataUrl.length > 650000 || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return json({ success: false, message: "Foto tidak valid atau terlalu besar. Gunakan JPG, PNG, atau WebP maksimal sekitar 450 KB." }, 400);
     await env.DB.prepare(`INSERT INTO employee_photos (employee_id, data_url) VALUES (?, ?) ON CONFLICT(employee_id) DO UPDATE SET data_url=excluded.data_url, updated_at=CURRENT_TIMESTAMP`).bind(employeeId, dataUrl).run();
-    return json({ success: true, message: "Foto karyawan berhasil disimpan." });
+    let driveBackup = "not_connected";
+    try {
+      const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id FROM google_drive_integration WHERE id = 1").first();
+      if (integration) {
+        const uploaded = await uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl);
+        const previous = await env.DB.prepare("SELECT file_id FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
+        await env.DB.prepare(`
+          INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, updated_at)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, updated_at=excluded.updated_at
+        `).bind(employeeId, uploaded.fileId, uploaded.mimeType, new Date().toISOString()).run();
+        if (previous?.file_id && previous.file_id !== uploaded.fileId) {
+          await deleteGoogleDriveFile(env, integration, previous.file_id);
+        }
+        driveBackup = "success";
+      }
+    } catch (backupError) {
+      console.error("PeopleDesk Google Drive backup error:", backupError.message);
+      driveBackup = "failed";
+    }
+    return json({
+      success: true,
+      driveBackup,
+      message: driveBackup === "success"
+        ? "Foto karyawan berhasil disimpan dan dicadangkan ke Google Drive."
+        : driveBackup === "failed"
+          ? "Foto tersimpan di PeopleDesk, tetapi pencadangan Google Drive gagal. Foto asli tetap aman di D1."
+          : "Foto karyawan berhasil disimpan di PeopleDesk. Google Drive belum dihubungkan."
+    });
   }
 
   // MEMBUAT TAUTAN QR PROFIL KARYAWAN (ADMIN/HR)
