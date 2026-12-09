@@ -68,15 +68,48 @@
   restore.addEventListener("click", async () => {
     const selected = file.files?.[0]; if (!selected) return;
     if (selected.size > 10000000) { message("Ukuran file melebihi batas 10 MB.", true); return; }
-    if (!window.confirm("PERINGATAN: Restore akan mengganti data PeopleDesk dengan isi file backup. Foto profil dan bukti foto absensi tidak termasuk dalam backup dan tidak dipulihkan. Akun Admin yang sedang login akan dipertahankan. Lanjutkan?")) return;
-    restore.disabled = true; download.disabled = true; message("Memvalidasi dan memulihkan data (tanpa foto). Jangan tutup halaman...");
+    let backupData;
+    try { backupData = JSON.parse(await selected.text()); }
+    catch { message("File backup bukan JSON yang valid.", true); return; }
+    if (backupData?.format !== "PeopleDesk-Backup" || ![1,2].includes(backupData?.version) || !Array.isArray(backupData?.tables?.employees)) {
+      message("Format backup tidak dikenali atau data karyawan tidak lengkap.", true); return;
+    }
+    if (!window.confirm("PERINGATAN: Restore akan mengganti data PeopleDesk dengan isi file backup. Setelah database dipulihkan, PeopleDesk akan mengambil foto profil dari Google Drive dan mencocokkannya berdasarkan ID Employee. Bukti foto absensi tidak termasuk dalam backup. Akun Admin yang sedang login akan dipertahankan. Lanjutkan?")) return;
+    restore.disabled = true; download.disabled = true; message("Memeriksa koneksi Google Drive sebelum restore...");
     try {
-      const response = await fetch("/api/admin/restore", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: await selected.text() });
+      const driveResponse = await fetch("/api/google-drive/status", { credentials: "same-origin" });
+      const drive = await driveResponse.json().catch(() => ({}));
+      if (!driveResponse.ok || !drive.success || !drive.connected) {
+        throw new Error("Google Drive belum terhubung. Restore dibatalkan agar foto profil tidak tertinggal.");
+      }
+      message("Memvalidasi dan memulihkan database. Jangan tutup halaman...");
+      const response = await fetch("/api/admin/restore", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(backupData) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success) throw new Error(result.message || "Restore gagal.");
-      window.alert("Restore data berhasil. Foto profil dan bukti foto absensi tidak dipulihkan. Halaman akan dimuat ulang.");
+      if (!response.ok || !result.success) throw new Error(result.message || "Restore database gagal.");
+
+      const employees = backupData.tables.employees
+        .filter(row => Number.isSafeInteger(Number(row?.id)) && Number(row.id) > 0 && String(row?.nik || "").trim())
+        .map(row => ({ id: Number(row.id), nik: String(row.nik).trim() }));
+      let restoredPhotos = 0, skippedPhotos = 0, failedPhotos = [];
+      for (let offset = 0; offset < employees.length; offset += 10) {
+        message("Database berhasil dipulihkan. Memulihkan foto profil " + Math.min(offset + 10, employees.length) + " dari " + employees.length + "...");
+        const photoResponse = await fetch("/api/google-drive/restore-profile-photos", {
+          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ employees: employees.slice(offset, offset + 10) })
+        });
+        const photoResult = await photoResponse.json().catch(() => ({}));
+        if (!photoResponse.ok && !photoResult.failed) throw new Error("Database sudah dipulihkan, tetapi layanan restore foto gagal: " + (photoResult.message || "kesalahan server."));
+        restoredPhotos += Number(photoResult.restored || 0);
+        skippedPhotos += Number(photoResult.skipped || 0);
+        if (Array.isArray(photoResult.failed)) failedPhotos.push(...photoResult.failed);
+      }
+      const photoSummary = "Foto profil dipulihkan: " + restoredPhotos + "; tidak memiliki salinan di Drive: " + skippedPhotos + "; gagal/tidak cocok: " + failedPhotos.length + ".";
+      window.alert("Restore database berhasil. " + photoSummary + " Bukti foto absensi tidak dipulihkan. Halaman akan dimuat ulang.");
       window.location.reload();
-    } catch (error) { message(error.message || "Restore gagal.", true); }
-    finally { restore.disabled = !file.files?.length; download.disabled = false; }
+    } catch (error) {
+      message(error.message || "Restore gagal.", true);
+    } finally {
+      restore.disabled = !file.files?.length; download.disabled = false;
+    }
   });
 })();
