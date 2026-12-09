@@ -1235,8 +1235,16 @@ async function handleApi(request, env) {
   if (path === "/api/google-drive/status" && method === "GET") {
     if (!canManage(user)) return json({ success: false, message: "Akses hanya untuk Admin/HR." }, 403);
     await ensureGoogleDriveSchema(env);
-    const integration = await env.DB.prepare("SELECT folder_id, connected_at, updated_at FROM google_drive_integration WHERE id = 1").first();
-    return json({ success: true, connected: Boolean(integration), connectedAt: integration?.connected_at || null });
+    const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id, connected_at, updated_at FROM google_drive_integration WHERE id = 1").first();
+    if (!integration) return json({ success: true, connected: false, connectedAt: null });
+    try {
+      const refreshToken = await decryptGoogleDriveToken(env, integration.encrypted_refresh_token);
+      await googleDriveAccessToken(env, refreshToken);
+      return json({ success: true, connected: true, connectedAt: integration.connected_at || null });
+    } catch (error) {
+      console.error("Google Drive connection health check failed:", error.message);
+      return json({ success: true, connected: false, connectedAt: integration.connected_at || null, message: "Koneksi Google Drive perlu dihubungkan ulang." });
+    }
   }
 
 
