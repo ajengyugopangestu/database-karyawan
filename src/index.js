@@ -1203,6 +1203,50 @@ async function handleApi(request, env) {
     return json({ success: true, connected: Boolean(integration), connectedAt: integration?.connected_at || null });
   }
 
+
+  // Pencadangan bertahap foto lama dari D1 ke Google Drive; data D1 tidak dihapus.
+  if (path === "/api/google-drive/backup-existing-photos" && method === "POST") {
+    if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat menjalankan pencadangan foto." }, 403);
+    await ensureGoogleDriveSchema(env);
+    const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id FROM google_drive_integration WHERE id = 1").first();
+    if (!integration) return json({ success: false, message: "Google Drive belum dihubungkan." }, 409);
+    const afterId = Math.max(0, Number(url.searchParams.get("afterId") || 0));
+    const rows = await env.DB.prepare(
+      "SELECT employee_id, data_url FROM employee_photos WHERE employee_id > ? ORDER BY employee_id LIMIT 10"
+    ).bind(afterId).all();
+    let backedUp = 0;
+    let skipped = 0;
+    const failures = [];
+    for (const row of (rows.results || [])) {
+      try {
+        const existing = await env.DB.prepare("SELECT file_id FROM google_drive_photo_files WHERE employee_id = ?").bind(row.employee_id).first();
+        if (existing?.file_id) {
+          skipped++;
+          continue;
+        }
+        const uploaded = await uploadGoogleDrivePhoto(env, integration, row.employee_id, row.data_url);
+        await env.DB.prepare(
+          "INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, updated_at=excluded.updated_at"
+        ).bind(row.employee_id, uploaded.fileId, uploaded.mimeType, new Date().toISOString()).run();
+        backedUp++;
+      } catch (error) {
+        console.error("Google Drive legacy photo backup failed:", row.employee_id, error.message);
+        failures.push(Number(row.employee_id));
+      }
+    }
+    const lastId = rows.results?.length ? Number(rows.results[rows.results.length - 1].employee_id) : afterId;
+    const remaining = await env.DB.prepare("SELECT COUNT(*) AS total FROM employee_photos WHERE employee_id > ?").bind(lastId).first();
+    return json({
+      success: true,
+      processed: rows.results?.length || 0,
+      backedUp,
+      skipped,
+      failed: failures,
+      nextAfterId: lastId,
+      done: Number(remaining?.total || 0) === 0
+    });
+  }
+
   // FOTO KARYAWAN DISIMPAN DI D1
   const employeePhotoMatch = path.match(/^\/api\/employees\/(\d+)\/photo$/);
   if (employeePhotoMatch && ["GET", "POST", "DELETE"].includes(method)) {
