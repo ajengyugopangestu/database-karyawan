@@ -1719,12 +1719,14 @@ async function handleApi(request, env) {
   // BACKUP & RESTORE DATABASE - ADMIN ONLY
   if (path === "/api/admin/backup" && method === "GET") {
     if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat membuat backup." }, 403);
-    // Foto profil sengaja tidak disertakan agar file backup tetap ringan.
+    // Foto profil dan bukti foto absensi sengaja tidak disertakan agar file backup tetap ringan.
     const tableNames = ["users","employees","kpi_indicators","attendance","audit_logs","employee_qr_tokens","employee_reporting","kpi_evaluations","leave_requests"];
     const tables = {};
     for (const table of tableNames) {
       const result = await env.DB.prepare("SELECT * FROM " + table).all();
-      tables[table] = result.results || [];
+      tables[table] = table === "attendance"
+        ? (result.results || []).map(row => ({ ...row, check_in_photo: null, check_out_photo: null }))
+        : (result.results || []);
     }
     return json({ success: true, format: "PeopleDesk-Backup", version: 2, includesPhotos: false, createdAt: new Date().toISOString(), tables });
   }
@@ -1775,7 +1777,7 @@ async function handleApi(request, env) {
     )`).bind(JSON.stringify(data.employee_reporting)));
     statements.push(env.DB.prepare("INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at) VALUES (?,?,?,?,?)").bind(currentSession.id,currentSession.user_id,currentSession.token_hash,currentSession.expires_at,currentSession.created_at));
     await env.DB.batch(statements);
-    await writeAuditLog(env, currentAdmin, request, "RESTORE", "Database PeopleDesk berhasil dipulihkan dari file backup (tanpa foto profil).");
+    await writeAuditLog(env, currentAdmin, request, "RESTORE", "Database PeopleDesk berhasil dipulihkan dari file backup (tanpa foto profil dan bukti foto absensi).");
     return json({ success: true, message: "Restore berhasil. Akun Admin dan sesi Anda tetap aktif." });
   }
 
