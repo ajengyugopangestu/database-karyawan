@@ -759,19 +759,20 @@ function renderEmployees() {
                     ${escapeHTML(e.status)}
                 </span>
             </td>
-            <td data-manage-only>
+            ${canManageEmployees ? `
+            <td>
                 <div class="actions">
                     <button class="action-btn detail"
                         data-detail="${escapeHTML(e.id)}">Detail Karyawan</button>
                     <button class="action-btn" data-edit="${escapeHTML(e.id)}">Edit</button>
                     <button class="action-btn delete" data-delete="${escapeHTML(e.id)}">Hapus</button>
                 </div>
-            </td>
+            </td>` : ""}
         </tr>
     `).join("");
 
     const actionHeading = $("employeeActionHeading");
-    if (actionHeading) actionHeading.textContent = canManageEmployees ? "Aksi" : "Detail";
+    if (actionHeading) actionHeading.hidden = !canManageEmployees;
 
     $("emptyState").hidden = filtered.length !== 0;
 
