@@ -947,3 +947,18 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .my-employee-data dt{font-size:10px;color:#98a3b4;margin-bottom:5px}
 .my-employee-data dd{margin:0;color:#34445d;font-size:12px;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:600px){.my-employee-profile{flex-direction:column;padding:17px}.my-employee-photo{width:96px;height:120px;flex-basis:120px}.my-employee-data{width:100%}.my-employee-data dl{grid-template-columns:1fr}}
+
+/* Sidebar navigation: allow vertical scrolling when menu items exceed viewport height */
+.sidebar{
+  height:100vh;
+  height:100dvh;
+  max-height:100dvh;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#cbd5e1 transparent;
+}
+.sidebar>*{flex-shrink:0}
+.sidebar::-webkit-scrollbar{width:5px}
+.sidebar::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:10px}
