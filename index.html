@@ -242,10 +242,10 @@
         <p class="settings-note">File JSON mencakup akun pengguna, data karyawan, absensi, cuti, KPI, struktur pelaporan, QR token, dan audit log. Foto profil dicadangkan terpisah ke Google Drive; foto profil dan bukti foto absensi tidak dimasukkan ke file JSON.</p>
       </div>
       <div class="content-card" data-admin-only>
-        <div class="card-heading"><div><h3>Restore Database</h3><p>Pulihkan data PeopleDesk dari file backup JSON yang sebelumnya diunduh.</p></div></div>
+        <div class="card-heading"><div><h3>Restore Lengkap PeopleDesk</h3><p>Pulihkan database dari file JSON dan foto profil dari Google Drive dengan pencocokan ID Employee.</p></div></div>
         <label for="restoreBackupFile">Pilih File Backup (.json)</label><input id="restoreBackupFile" type="file" accept=".json,application/json">
-        <div class="notice" style="margin-top:14px">Perhatian: restore akan mengganti data aplikasi dengan isi file backup. Akun Admin yang sedang login dan sesi saat ini akan dipertahankan. Pastikan file backup benar.</div>
-        <div class="inline-actions" style="margin-top:16px"><button class="btn btn-danger" id="restoreBackupBtn" type="button" disabled>↻ Restore Database</button></div>
+        <div class="notice" style="margin-top:14px">Perhatian: proses ini mengganti data aplikasi dengan isi file backup, lalu memulihkan foto profil dari Google Drive. Pastikan koneksi Google Drive aktif dan file backup benar. Akun Admin yang sedang login dan sesi saat ini dipertahankan. Bukti foto absensi tidak termasuk dalam backup.</div>
+        <div class="inline-actions" style="margin-top:16px"><button class="btn btn-danger" id="restoreBackupBtn" type="button" disabled>↻ Restore Lengkap PeopleDesk</button></div>
         <p class="settings-note">File backup berisi hash password akun. Simpan file di lokasi aman dan jangan membagikannya kepada pihak yang tidak berwenang.</p>
         <div id="backupStatus" class="form-error" role="status" aria-live="polite"></div>
       </div>

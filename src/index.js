@@ -572,9 +572,14 @@ async function ensureGoogleDriveSchema(env) {
       employee_id INTEGER PRIMARY KEY,
       file_id TEXT NOT NULL,
       mime_type TEXT NOT NULL,
+      employee_nik TEXT,
       updated_at TEXT NOT NULL
     )
   `).run();
+  const photoFileColumns = await env.DB.prepare("PRAGMA table_info(google_drive_photo_files)").all();
+  if (!(photoFileColumns.results || []).some(column => column.name === "employee_nik")) {
+    await env.DB.prepare("ALTER TABLE google_drive_photo_files ADD COLUMN employee_nik TEXT").run();
+  }
 }
 
 async function googleDriveEncryptionKey(env) {
@@ -622,7 +627,7 @@ async function decryptGoogleDriveToken(env, encryptedToken) {
   return new TextDecoder().decode(plaintext);
 }
 
-async function uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl) {
+async function uploadGoogleDrivePhoto(env, integration, employeeId, employeeNik, dataUrl) {
   const match = String(dataUrl || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) throw new Error("Format foto profil tidak valid untuk backup.");
   const mimeType = match[1];
@@ -635,7 +640,7 @@ async function uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl) {
     name: "employee-" + employeeId + "-" + Date.now() + "." + extension,
     mimeType,
     parents: [integration.folder_id],
-    appProperties: { peopledeskEmployeeId: String(employeeId) }
+    appProperties: { peopledeskEmployeeId: String(employeeId), peopledeskNik: String(employeeNik || "") }
   });
   const encoder = new TextEncoder();
   const prefix = encoder.encode(
@@ -1230,8 +1235,16 @@ async function handleApi(request, env) {
   if (path === "/api/google-drive/status" && method === "GET") {
     if (!canManage(user)) return json({ success: false, message: "Akses hanya untuk Admin/HR." }, 403);
     await ensureGoogleDriveSchema(env);
-    const integration = await env.DB.prepare("SELECT folder_id, connected_at, updated_at FROM google_drive_integration WHERE id = 1").first();
-    return json({ success: true, connected: Boolean(integration), connectedAt: integration?.connected_at || null });
+    const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id, connected_at, updated_at FROM google_drive_integration WHERE id = 1").first();
+    if (!integration) return json({ success: true, connected: false, connectedAt: null });
+    try {
+      const refreshToken = await decryptGoogleDriveToken(env, integration.encrypted_refresh_token);
+      await googleDriveAccessToken(env, refreshToken);
+      return json({ success: true, connected: true, connectedAt: integration.connected_at || null });
+    } catch (error) {
+      console.error("Google Drive connection health check failed:", error.message);
+      return json({ success: true, connected: false, connectedAt: integration.connected_at || null, message: "Koneksi Google Drive perlu dihubungkan ulang." });
+    }
   }
 
 
@@ -1253,22 +1266,23 @@ async function handleApi(request, env) {
       return json({ success: false, message: "Parameter afterId harus berupa bilangan bulat nol atau lebih." }, 400);
     }
     const rows = await env.DB.prepare(
-      "SELECT employee_id, data_url FROM employee_photos WHERE employee_id > ? ORDER BY employee_id LIMIT 10"
+      "SELECT p.employee_id, p.data_url, e.nik FROM employee_photos p JOIN employees e ON e.id = p.employee_id WHERE p.employee_id > ? ORDER BY p.employee_id LIMIT 10"
     ).bind(afterId).all();
     let backedUp = 0;
     let skipped = 0;
     const failures = [];
     for (const row of (rows.results || [])) {
       try {
-        const existing = await env.DB.prepare("SELECT file_id FROM google_drive_photo_files WHERE employee_id = ?").bind(row.employee_id).first();
-        if (existing?.file_id) {
+        const existing = await env.DB.prepare("SELECT file_id, employee_nik FROM google_drive_photo_files WHERE employee_id = ?").bind(row.employee_id).first();
+        if (existing?.file_id && String(existing.employee_nik || "") === String(row.nik || "")) {
           skipped++;
           continue;
         }
-        const uploaded = await uploadGoogleDrivePhoto(env, integration, row.employee_id, row.data_url);
+        const uploaded = await uploadGoogleDrivePhoto(env, integration, row.employee_id, row.nik, row.data_url);
         await env.DB.prepare(
-          "INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, updated_at=excluded.updated_at"
-        ).bind(row.employee_id, uploaded.fileId, uploaded.mimeType, new Date().toISOString()).run();
+          "INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, employee_nik, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, employee_nik=excluded.employee_nik, updated_at=excluded.updated_at"
+        ).bind(row.employee_id, uploaded.fileId, uploaded.mimeType, row.nik, new Date().toISOString()).run();
+        if (existing?.file_id && existing.file_id !== uploaded.fileId) await deleteGoogleDriveFile(env, integration, existing.file_id);
         backedUp++;
       } catch (error) {
         console.error("Google Drive legacy photo backup failed:", row.employee_id, error.message);
@@ -1287,6 +1301,101 @@ async function handleApi(request, env) {
       nextAfterId,
       done: failures.length === 0 && Number(remaining?.total || 0) === 0
     });
+  }
+
+  // RESTORE FOTO PROFIL DARI GOOGLE DRIVE — ADMIN ONLY
+  if (path === "/api/google-drive/restore-profile-photos" && method === "POST") {
+    if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat memulihkan foto profil." }, 403);
+    await ensureGoogleDriveSchema(env);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (
+      employee_id INTEGER PRIMARY KEY,
+      data_url TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
+    const integration = await env.DB.prepare("SELECT encrypted_refresh_token FROM google_drive_integration WHERE id = 1").first();
+    if (!integration) return json({ success: false, message: "Google Drive belum terhubung. Restore foto dibatalkan." }, 409);
+    const body = await readBody(request);
+    const employees = body?.employees;
+    if (!Array.isArray(employees) || employees.length < 1 || employees.length > 10) {
+      return json({ success: false, message: "Batch restore harus berisi 1 sampai 10 data karyawan." }, 400);
+    }
+    let restored = 0, skipped = 0;
+    const failed = [];
+    let accessToken;
+    try {
+      const refreshToken = await decryptGoogleDriveToken(env, integration.encrypted_refresh_token);
+      accessToken = await googleDriveAccessToken(env, refreshToken);
+    } catch (error) {
+      return json({ success: false, message: error.message || "Akses Google Drive gagal." }, 502);
+    }
+    for (const item of employees) {
+      const employeeId = Number(item?.id);
+      const employeeNik = String(item?.nik || "").trim();
+      if (!Number.isSafeInteger(employeeId) || employeeId < 1 || !employeeNik || employeeNik.length > 30) {
+        failed.push({ id: item?.id ?? null, reason: "Identitas karyawan pada file backup tidak valid." });
+        continue;
+      }
+      try {
+        // Cocokkan ID internal DAN ID Employee dari file backup sebelum foto ditulis.
+        const employee = await env.DB.prepare("SELECT id, nik FROM employees WHERE id = ?").bind(employeeId).first();
+        if (!employee || String(employee.nik || "").trim() !== employeeNik) {
+          failed.push({ id: employeeId, nik: employeeNik, reason: "Data karyawan hasil restore tidak cocok dengan ID Employee pada backup." });
+          continue;
+        }
+        // Gunakan indeks D1 bila tersedia; jika hilang/kedaluwarsa, temukan ulang
+        // file milik aplikasi lewat appProperties yang disimpan saat upload ke Drive.
+        let photoFile = await env.DB.prepare("SELECT file_id, mime_type, employee_nik FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
+        if (!photoFile?.file_id || String(photoFile.employee_nik || "").trim() !== employeeNik) {
+          const query = "'" + integration.folder_id.replace(/\\/g, "\\\\").replace(/'/g, "\\'") +
+            "' in parents and trashed = false and appProperties has { key='peopledeskEmployeeId' and value='" + String(employeeId) +
+            "' } and appProperties has { key='peopledeskNik' and value='" + employeeNik.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "' }";
+          const listUrl = new URL("https://www.googleapis.com/drive/v3/files");
+          listUrl.search = new URLSearchParams({
+            q: query,
+            pageSize: "10",
+            orderBy: "modifiedTime desc",
+            fields: "files(id,mimeType,appProperties)"
+          }).toString();
+          const listResponse = await fetch(listUrl.toString(), {
+            headers: { "Authorization": "Bearer " + accessToken }
+          });
+          const listResult = await listResponse.json().catch(() => ({}));
+          if (!listResponse.ok) throw new Error("Google Drive gagal mencari metadata foto (HTTP " + listResponse.status + ").");
+          const match = (listResult.files || []).find(file =>
+            String(file.appProperties?.peopledeskEmployeeId || "") === String(employeeId) &&
+            String(file.appProperties?.peopledeskNik || "").trim() === employeeNik
+          );
+          if (!match) { skipped++; continue; }
+          photoFile = { file_id: match.id, mime_type: match.mimeType, employee_nik: employeeNik };
+          await env.DB.prepare("INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, employee_nik, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, employee_nik=excluded.employee_nik, updated_at=excluded.updated_at")
+            .bind(employeeId, photoFile.file_id, photoFile.mime_type || "application/octet-stream", employeeNik, new Date().toISOString()).run();
+        }
+        const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(photoFile.file_id) + "?alt=media", {
+          headers: { "Authorization": "Bearer " + accessToken }
+        });
+        if (!response.ok) throw new Error("Google Drive tidak dapat mengunduh file foto (HTTP " + response.status + ").");
+        const mimeType = String(response.headers.get("Content-Type") || photoFile.mime_type || "").split(";")[0].toLowerCase();
+        if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) throw new Error("Format foto di Google Drive tidak didukung.");
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (!bytes.length || bytes.length > 480000) throw new Error("Ukuran foto melebihi batas penyimpanan PeopleDesk.");
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+        }
+        const dataUrl = "data:" + mimeType + ";base64," + btoa(binary);
+        if (dataUrl.length > 650000) throw new Error("Data foto melebihi batas penyimpanan PeopleDesk.");
+        await env.DB.prepare(`INSERT INTO employee_photos (employee_id, data_url, updated_at)
+          VALUES (?, ?, ?)
+          ON CONFLICT(employee_id) DO UPDATE SET data_url=excluded.data_url, updated_at=excluded.updated_at`)
+          .bind(employeeId, dataUrl, new Date().toISOString()).run();
+        restored++;
+      } catch (error) {
+        console.error("Google Drive profile photo restore failed:", employeeId, error.message);
+        failed.push({ id: employeeId, nik: employeeNik, reason: error.message || "Pemulihan foto gagal." });
+      }
+    }
+    return json({ success: failed.length === 0, restored, skipped, failed });
   }
 
   // FOTO KARYAWAN DISIMPAN DI D1
@@ -1330,13 +1439,14 @@ async function handleApi(request, env) {
     try {
       const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id FROM google_drive_integration WHERE id = 1").first();
       if (integration) {
-        const uploaded = await uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl);
+        const employee = await env.DB.prepare("SELECT nik FROM employees WHERE id = ?").bind(employeeId).first();
+        const uploaded = await uploadGoogleDrivePhoto(env, integration, employeeId, employee?.nik || "", dataUrl);
         const previous = await env.DB.prepare("SELECT file_id FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
         await env.DB.prepare(`
-          INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, updated_at)
-          VALUES (?, ?, ?, ?)
-          ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, updated_at=excluded.updated_at
-        `).bind(employeeId, uploaded.fileId, uploaded.mimeType, new Date().toISOString()).run();
+          INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, employee_nik, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, employee_nik=excluded.employee_nik, updated_at=excluded.updated_at
+        `).bind(employeeId, uploaded.fileId, uploaded.mimeType, employee?.nik || "", new Date().toISOString()).run();
         if (previous?.file_id && previous.file_id !== uploaded.fileId) {
           await deleteGoogleDriveFile(env, integration, previous.file_id);
         }
