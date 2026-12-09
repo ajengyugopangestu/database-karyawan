@@ -1239,9 +1239,19 @@ async function handleApi(request, env) {
   if (path === "/api/google-drive/backup-existing-photos" && method === "POST") {
     if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat menjalankan pencadangan foto." }, 403);
     await ensureGoogleDriveSchema(env);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_photos (
+      employee_id INTEGER PRIMARY KEY,
+      data_url TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
     const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id FROM google_drive_integration WHERE id = 1").first();
     if (!integration) return json({ success: false, message: "Google Drive belum dihubungkan." }, 409);
-    const afterId = Math.max(0, Number(url.searchParams.get("afterId") || 0));
+    const afterIdValue = url.searchParams.get("afterId") || "0";
+    const afterId = Number(afterIdValue);
+    if (!Number.isSafeInteger(afterId) || afterId < 0) {
+      return json({ success: false, message: "Parameter afterId harus berupa bilangan bulat nol atau lebih." }, 400);
+    }
     const rows = await env.DB.prepare(
       "SELECT employee_id, data_url FROM employee_photos WHERE employee_id > ? ORDER BY employee_id LIMIT 10"
     ).bind(afterId).all();
