@@ -82,14 +82,14 @@
       button.disabled = false; button.textContent = "Kirim ulang kode OTP";
     }
   });
-  el("resetOtp")?.addEventListener("input", event => { event.target.value = event.target.value.replace(/\\D/g, "").slice(0, 6); });
+  el("resetOtp")?.addEventListener("input", event => { event.target.value = event.target.value.replace(/\D/g, "").slice(0, 6); });
   el("completeResetForm")?.addEventListener("submit", async event => {
     event.preventDefault();
     const button = el("completeResetButton"), message = el("completeResetMessage");
     const otp = el("resetOtp").value.trim();
     const password = el("newResetPassword").value;
     if (!requestedEmail) { message.textContent = "Silakan minta kode OTP terlebih dahulu."; return; }
-    if (!/^\\d{6}$/.test(otp)) { message.textContent = "Masukkan kode OTP 6 digit."; return; }
+    if (!/^\d{6}$/.test(otp)) { message.textContent = "Masukkan kode OTP 6 digit."; return; }
     if (password !== el("confirmResetPassword").value) { message.textContent = "Konfirmasi password tidak sama."; return; }
     if (password.length < 8) { message.textContent = "Password baru minimal 8 karakter."; return; }
     button.disabled = true; button.textContent = "Memverifikasi..."; message.textContent = "";
