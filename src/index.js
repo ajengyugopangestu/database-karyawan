@@ -572,9 +572,14 @@ async function ensureGoogleDriveSchema(env) {
       employee_id INTEGER PRIMARY KEY,
       file_id TEXT NOT NULL,
       mime_type TEXT NOT NULL,
+      employee_nik TEXT,
       updated_at TEXT NOT NULL
     )
   `).run();
+  const photoFileColumns = await env.DB.prepare("PRAGMA table_info(google_drive_photo_files)").all();
+  if (!(photoFileColumns.results || []).some(column => column.name === "employee_nik")) {
+    await env.DB.prepare("ALTER TABLE google_drive_photo_files ADD COLUMN employee_nik TEXT").run();
+  }
 }
 
 async function googleDriveEncryptionKey(env) {
@@ -622,7 +627,7 @@ async function decryptGoogleDriveToken(env, encryptedToken) {
   return new TextDecoder().decode(plaintext);
 }
 
-async function uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl) {
+async function uploadGoogleDrivePhoto(env, integration, employeeId, employeeNik, dataUrl) {
   const match = String(dataUrl || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!match) throw new Error("Format foto profil tidak valid untuk backup.");
   const mimeType = match[1];
@@ -635,7 +640,7 @@ async function uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl) {
     name: "employee-" + employeeId + "-" + Date.now() + "." + extension,
     mimeType,
     parents: [integration.folder_id],
-    appProperties: { peopledeskEmployeeId: String(employeeId) }
+    appProperties: { peopledeskEmployeeId: String(employeeId), peopledeskNik: String(employeeNik || "") }
   });
   const encoder = new TextEncoder();
   const prefix = encoder.encode(
@@ -1253,22 +1258,23 @@ async function handleApi(request, env) {
       return json({ success: false, message: "Parameter afterId harus berupa bilangan bulat nol atau lebih." }, 400);
     }
     const rows = await env.DB.prepare(
-      "SELECT employee_id, data_url FROM employee_photos WHERE employee_id > ? ORDER BY employee_id LIMIT 10"
+      "SELECT p.employee_id, p.data_url, e.nik FROM employee_photos p JOIN employees e ON e.id = p.employee_id WHERE p.employee_id > ? ORDER BY p.employee_id LIMIT 10"
     ).bind(afterId).all();
     let backedUp = 0;
     let skipped = 0;
     const failures = [];
     for (const row of (rows.results || [])) {
       try {
-        const existing = await env.DB.prepare("SELECT file_id FROM google_drive_photo_files WHERE employee_id = ?").bind(row.employee_id).first();
-        if (existing?.file_id) {
+        const existing = await env.DB.prepare("SELECT file_id, employee_nik FROM google_drive_photo_files WHERE employee_id = ?").bind(row.employee_id).first();
+        if (existing?.file_id && String(existing.employee_nik || "") === String(row.nik || "")) {
           skipped++;
           continue;
         }
-        const uploaded = await uploadGoogleDrivePhoto(env, integration, row.employee_id, row.data_url);
+        const uploaded = await uploadGoogleDrivePhoto(env, integration, row.employee_id, row.nik, row.data_url);
         await env.DB.prepare(
-          "INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, updated_at=excluded.updated_at"
-        ).bind(row.employee_id, uploaded.fileId, uploaded.mimeType, new Date().toISOString()).run();
+          "INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, employee_nik, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, employee_nik=excluded.employee_nik, updated_at=excluded.updated_at"
+        ).bind(row.employee_id, uploaded.fileId, uploaded.mimeType, row.nik, new Date().toISOString()).run();
+        if (existing?.file_id && existing.file_id !== uploaded.fileId) await deleteGoogleDriveFile(env, integration, existing.file_id);
         backedUp++;
       } catch (error) {
         console.error("Google Drive legacy photo backup failed:", row.employee_id, error.message);
@@ -1329,8 +1335,12 @@ async function handleApi(request, env) {
           failed.push({ id: employeeId, nik: employeeNik, reason: "Data karyawan hasil restore tidak cocok dengan ID Employee pada backup." });
           continue;
         }
-        const photoFile = await env.DB.prepare("SELECT file_id, mime_type FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
+        const photoFile = await env.DB.prepare("SELECT file_id, mime_type, employee_nik FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
         if (!photoFile?.file_id) { skipped++; continue; }
+        if (String(photoFile.employee_nik || "").trim() !== employeeNik) {
+          failed.push({ id: employeeId, nik: employeeNik, reason: "Salinan foto Drive belum memiliki metadata ID Employee yang cocok. Jalankan Backup Lengkap terbaru sebelum restore." });
+          continue;
+        }
         const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(photoFile.file_id) + "?alt=media", {
           headers: { "Authorization": "Bearer " + accessToken }
         });
@@ -1399,13 +1409,14 @@ async function handleApi(request, env) {
     try {
       const integration = await env.DB.prepare("SELECT encrypted_refresh_token, folder_id FROM google_drive_integration WHERE id = 1").first();
       if (integration) {
-        const uploaded = await uploadGoogleDrivePhoto(env, integration, employeeId, dataUrl);
+        const employee = await env.DB.prepare("SELECT nik FROM employees WHERE id = ?").bind(employeeId).first();
+        const uploaded = await uploadGoogleDrivePhoto(env, integration, employeeId, employee?.nik || "", dataUrl);
         const previous = await env.DB.prepare("SELECT file_id FROM google_drive_photo_files WHERE employee_id = ?").bind(employeeId).first();
         await env.DB.prepare(`
-          INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, updated_at)
-          VALUES (?, ?, ?, ?)
-          ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, updated_at=excluded.updated_at
-        `).bind(employeeId, uploaded.fileId, uploaded.mimeType, new Date().toISOString()).run();
+          INSERT INTO google_drive_photo_files (employee_id, file_id, mime_type, employee_nik, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(employee_id) DO UPDATE SET file_id=excluded.file_id, mime_type=excluded.mime_type, employee_nik=excluded.employee_nik, updated_at=excluded.updated_at
+        `).bind(employeeId, uploaded.fileId, uploaded.mimeType, employee?.nik || "", new Date().toISOString()).run();
         if (previous?.file_id && previous.file_id !== uploaded.fileId) {
           await deleteGoogleDriveFile(env, integration, previous.file_id);
         }
