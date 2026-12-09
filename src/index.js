@@ -791,6 +791,46 @@ async function handleApi(request, env) {
     return json({ success: true, employee: employeeResponse(matches[0]) });
   }
 
+  // TOKEN QR KARYAWAN: penerbitan hanya untuk Admin/HR; token yang sama dipakai oleh QR unduhan dan ID Card.
+  const employeeQrTokenMatch = path.match(/^\/api\/employees\/(\d+)\/qr-token$/);
+  if (employeeQrTokenMatch && method === "POST") {
+    const user = await currentUser(request, env);
+    if (!user) return json({ success: false, message: "Silakan login." }, 401);
+    if (!canManage(user)) return json({ success: false, message: "Hanya Admin/HR yang dapat membuat QR Code karyawan." }, 403);
+
+    const employeeId = Number(employeeQrTokenMatch[1]);
+    const employee = await env.DB.prepare("SELECT id FROM employees WHERE id = ? LIMIT 1").bind(employeeId).first();
+    if (!employee) return json({ success: false, message: "Data karyawan tidak ditemukan." }, 404);
+
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS employee_qr_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      employee_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      token_value TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    )`).run();
+    try {
+      await env.DB.prepare("ALTER TABLE employee_qr_tokens ADD COLUMN token_value TEXT").run();
+    } catch (error) {
+      // Kolom token_value sudah tersedia pada tabel yang telah dimigrasikan.
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT token_value FROM employee_qr_tokens WHERE employee_id = ? AND token_value IS NOT NULL ORDER BY id DESC LIMIT 1"
+    ).bind(employeeId).first();
+
+    let token = existing?.token_value || "";
+    if (!token) {
+      token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      await env.DB.prepare(
+        "INSERT INTO employee_qr_tokens (employee_id, token_hash, token_value) VALUES (?, ?, ?)"
+      ).bind(employeeId, await sha256(token), token).run();
+    }
+
+    return json({ success: true, token });
+  }
+
   // ID CARD PRIBADI: hanya mengembalikan data karyawan yang terhubung dengan akun aktif
   if (path === "/api/my-id-card" && method === "GET") {
     const user = await currentUser(request, env);
