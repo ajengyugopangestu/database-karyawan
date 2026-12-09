@@ -45,19 +45,27 @@
           <button class="btn btn-primary login-submit" id="requestResetButton" type="submit">Kirim Kode OTP</button>
         </form>
       </div>
-      <div id="completeResetView" hidden>
+      <div id="verifyOtpView" hidden>
         <h1>Verifikasi kode OTP</h1>
         <p class="login-description">Masukkan kode 6 digit yang dikirim ke email Anda. Kode berlaku selama 2 menit.</p>
-        <form id="completeResetForm">
+        <form id="verifyOtpForm">
           <label for="resetOtp">Kode OTP</label>
           <input id="resetOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" minlength="6" required placeholder="Masukkan 6 digit kode">
+          <div class="login-error" id="verifyOtpMessage" role="alert"></div>
+          <button class="btn btn-primary login-submit" id="verifyOtpButton" type="submit">Verifikasi Kode OTP</button>
+          <button class="btn btn-light login-submit" id="resendOtpButton" type="button" disabled>Kirim ulang kode dalam 01:00</button>
+        </form>
+      </div>
+      <div id="completeResetView" hidden>
+        <h1>Buat password baru</h1>
+        <p class="login-description">Kode OTP berhasil diverifikasi. Silakan buat password baru untuk akun Anda.</p>
+        <form id="completeResetForm">
           <label for="newResetPassword">Password baru</label>
           <input id="newResetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Minimal 8 karakter">
           <label for="confirmResetPassword">Konfirmasi password</label>
           <input id="confirmResetPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Ulangi password baru">
           <div class="login-error" id="completeResetMessage" role="alert"></div>
-          <button class="btn btn-primary login-submit" id="completeResetButton" type="submit">Verifikasi OTP & Simpan Password</button>
-          <button class="btn btn-light login-submit" id="resendOtpButton" type="button" disabled>Kirim ulang kode dalam 01:00</button>
+          <button class="btn btn-primary login-submit" id="completeResetButton" type="submit">Simpan Password Baru</button>
         </form>
       </div>
       <div class="login-recovery-link"><a href="/" id="backToLoginLink">Kembali ke Login</a></div>
