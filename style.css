@@ -932,3 +932,18 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
     border-radius:10px;
   }
 }
+
+
+/* Biodata karyawan pada halaman Profil Saya (khusus akun User) */
+.my-employee-profile{display:flex;gap:22px;padding:22px;align-items:flex-start}
+.my-employee-photo{width:112px;height:140px;flex:0 0 112px;border-radius:10px;background:#edf2ff;color:var(--blue);display:grid;place-items:center;font:800 28px 'Plus Jakarta Sans';overflow:hidden}
+.my-employee-photo img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.my-employee-photo img[hidden]{display:none}
+.my-employee-data{flex:1;min-width:0}
+.my-employee-data>p{margin:0 0 12px;color:var(--muted);font-size:12px}
+.my-employee-data .form-error{padding:0;color:#d34d4d}
+.my-employee-data dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;margin:0}
+.my-employee-data dl>div{padding:11px 0;border-bottom:1px solid #f0f2f6;min-width:0}
+.my-employee-data dt{font-size:10px;color:#98a3b4;margin-bottom:5px}
+.my-employee-data dd{margin:0;color:#34445d;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:600px){.my-employee-profile{flex-direction:column;padding:17px}.my-employee-photo{width:96px;height:120px;flex-basis:120px}.my-employee-data{width:100%}.my-employee-data dl{grid-template-columns:1fr}}
