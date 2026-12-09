@@ -28,7 +28,46 @@
   }
   $("reportCsv").addEventListener("click",()=>{const rows=[["Departemen","Total","Tetap","Kontrak","Magang"]];countBy("department").forEach(x=>{const a=employees.filter(e=>(e.department||"Belum diisi").trim()===x[0]);rows.push([x[0],a.length,a.filter(e=>e.status==="Tetap").length,a.filter(e=>e.status==="Kontrak").length,a.filter(e=>e.status==="Magang").length]);});const csv=rows.map(r=>r.map(v=>"\""+String(v).replace(/"/g,"\"\"")+"\"").join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="laporan_karyawan_"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(u);});
   $("printReport").addEventListener("click",()=>window.print());
-  function renderProfile(){if(!currentUser)return;$("profileAvatar").textContent=initials(currentUser.fullName||currentUser.username);$("profileFullName").textContent=currentUser.fullName||currentUser.username;$("profileUsername").textContent="@"+currentUser.username;$("profileRole").textContent=String(currentUser.role).toUpperCase();}
+  async function renderProfile(){
+    if(!currentUser)return;
+    $("profileAvatar").textContent=initials(currentUser.fullName||currentUser.username);
+    $("profileFullName").textContent=currentUser.fullName||currentUser.username;
+    $("profileUsername").textContent="@"+currentUser.username;
+    $("profileRole").textContent=String(currentUser.role).toUpperCase();
+
+    const card=$("myEmployeeProfileCard");
+    if(!card || currentUser.role!=="user")return;
+    $("myEmployeeProfileLoading").hidden=false;
+    $("myEmployeeProfileError").textContent="";
+    $("myEmployeeProfileFields").innerHTML="";
+    try{
+      const result=await apiRequest("/api/my-employee",{method:"GET"});
+      const e=result.employee||{};
+      $("myEmployeeProfileLoading").hidden=true;
+      $("myEmployeeProfileInitials").textContent=initials(e.name||currentUser.fullName);
+      const photo=$("myEmployeeProfilePhoto");
+      photo.hidden=true;
+      photo.removeAttribute("src");
+      if(e.photoUrl){
+        photo.onload=()=>{photo.hidden=false;$("myEmployeeProfileInitials").hidden=true;};
+        photo.onerror=()=>{photo.hidden=true;$("myEmployeeProfileInitials").hidden=false;};
+        photo.src=e.photoUrl+"?v="+encodeURIComponent(e.updatedAt||e.id||"");
+      }
+      const date=value=>value?formatDate(value):"—";
+      const rows=[
+        ["Nama",e.name],["ID Employee",e.nik],["Jenis Kelamin",e.gender],
+        ["Tempat, Tanggal Lahir",[e.birthPlace,date(e.birthDate)].filter(Boolean).join(", ")],
+        ["Agama",e.religion],["Office",e.office],["Alamat",e.address],
+        ["Email",e.email],["No. HP",e.phone],["Pendidikan",e.education],
+        ["Departemen",e.department],["Jabatan",e.position],
+        ["Tanggal Masuk",date(e.joinDate)],["Status",e.status]
+      ];
+      $("myEmployeeProfileFields").innerHTML=rows.map(([label,value])=>"<div><dt>"+escapeHTML(label)+"</dt><dd>"+escapeHTML(value||"—")+"</dd></div>").join("");
+    }catch(error){
+      $("myEmployeeProfileLoading").hidden=true;
+      $("myEmployeeProfileError").textContent=error.message||"Data karyawan pribadi tidak dapat dimuat.";
+    }
+  }
   $("changePasswordForm").addEventListener("submit",async ev=>{ev.preventDefault();$("passwordChangeError").textContent="";const currentPassword=$("currentPassword").value,newPassword=$("newPassword").value;if(newPassword.length<6){$("passwordChangeError").textContent="Password baru minimal 6 karakter.";return;}if(newPassword!==$("confirmPassword").value){$("passwordChangeError").textContent="Konfirmasi password tidak sama.";return;}try{const r=await apiRequest("/api/change-password",{method:"POST",body:JSON.stringify({currentPassword,newPassword})});$("changePasswordForm").reset();showToast(r.message||"Password berhasil diperbarui.");}catch(e){$("passwordChangeError").textContent=e.message||"Gagal mengganti password.";}});
   function renderSettings(){if(currentUser)$("settingsRole").textContent=String(currentUser.role).toUpperCase();}
   $("settingsBirthdayNotify").addEventListener("click",()=>$("enableBirthdayNotifications").click());
