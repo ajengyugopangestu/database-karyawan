@@ -774,7 +774,7 @@ async function handleApi(request, env) {
     const otp = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
     const expiresAt = new Date(now + 2 * 60 * 1000).toISOString();
     const createdAt = new Date(now).toISOString();
-    const otpHash = await sha256(account.id + "|" + otp);
+    const otpHash = await sha256(String(env.GAS_EMAIL_SECRET) + "|" + account.id + "|" + otp);
     await env.DB.prepare("INSERT INTO password_reset_otps (user_id, otp_hash, expires_at, attempts, created_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(user_id) DO UPDATE SET otp_hash=excluded.otp_hash, expires_at=excluded.expires_at, attempts=0, created_at=excluded.created_at")
       .bind(account.id, otpHash, expiresAt, createdAt).run();
     try {
@@ -802,7 +802,7 @@ async function handleApi(request, env) {
       await env.DB.prepare("DELETE FROM password_reset_otps WHERE user_id = ?").bind(account.id).run();
       return json({ success: false, message: "Kode OTP salah atau sudah kedaluwarsa. Silakan minta kode baru." }, 400);
     }
-    const candidateHash = await sha256(account.id + "|" + otp);
+    const candidateHash = await sha256(String(env.GAS_EMAIL_SECRET) + "|" + account.id + "|" + otp);
     if (candidateHash !== record.otp_hash) {
       const nextAttempts = Number(record.attempts) + 1;
       if (nextAttempts >= 5) await env.DB.prepare("DELETE FROM password_reset_otps WHERE user_id = ?").bind(account.id).run();
