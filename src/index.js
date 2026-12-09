@@ -793,7 +793,7 @@ async function handleApi(request, env) {
     const otp = String(body?.otp || "").trim();
     const password = String(body?.password || "");
     if (!validEmail(email)) return json({ success: false, message: "Alamat email tidak valid." }, 400);
-    if (!/^\\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
+    if (!/^\d{6}$/.test(otp)) return json({ success: false, message: "Masukkan kode OTP 6 digit." }, 400);
     if (password.length < 8 || password.length > 128) return json({ success: false, message: "Password baru harus terdiri dari 8–128 karakter." }, 400);
     const account = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = ? AND is_active = 1 LIMIT 1").bind(email).first();
     if (!account) return json({ success: false, message: "Kode OTP salah atau sudah kedaluwarsa." }, 400);
