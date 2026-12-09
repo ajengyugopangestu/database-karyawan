@@ -978,3 +978,21 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .google-drive-body .settings-note{padding:12px 0 0;margin:0;line-height:1.6}
 .google-drive-body .form-error{padding:0;margin-top:10px}
 @media(max-width:700px){.google-drive-body{padding:17px}.google-drive-body .inline-actions{display:flex;flex-wrap:wrap}.google-drive-body .inline-actions .btn{flex:1 1 145px}}
+
+/* Compact searchable annual leave quota list for Admin/HR */
+.leave-balance-list-wrap{margin:0 0 18px;background:#fff;border:1px solid var(--line,#e5eaf1);border-radius:12px;overflow:hidden}
+.leave-balance-list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 18px;border-bottom:1px solid var(--line,#e5eaf1)}
+.leave-balance-list-toolbar>div{display:flex;flex-direction:column;gap:4px}
+.leave-balance-list-toolbar strong{font-size:14px;color:#26344d}
+.leave-balance-list-toolbar small{font-size:11px;color:#8793a6}
+.leave-balance-list-toolbar input{width:min(100%,290px);padding:9px 11px;border:1px solid #dce2ec;border-radius:8px;font:inherit;font-size:12px}
+.leave-balance-table-wrap{max-height:390px;overflow:auto}
+.leave-balance-table{width:100%;min-width:760px;border-collapse:collapse}
+.leave-balance-table th,.leave-balance-table td{padding:11px 14px;text-align:left;border-bottom:1px solid #edf0f5;font-size:12px;white-space:nowrap}
+.leave-balance-table th{position:sticky;top:0;background:#f7f9fc;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.3px;z-index:1}
+.leave-balance-table td:first-child{white-space:normal;min-width:180px}
+.leave-balance-table td:first-child small{display:block;margin-top:3px;color:#8793a6;font-size:10px}
+.leave-eligibility-badge{display:inline-block;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.leave-eligibility-badge.eligible{background:#e8f7ee;color:#187443}
+.leave-eligibility-badge.not-eligible{background:#fff5dc;color:#91620b}
+@media(max-width:600px){.leave-balance-list-toolbar{align-items:stretch;flex-direction:column}.leave-balance-list-toolbar input{width:100%}}
