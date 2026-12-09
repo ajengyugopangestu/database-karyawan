@@ -996,3 +996,15 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .leave-eligibility-badge.eligible{background:#e8f7ee;color:#187443}
 .leave-eligibility-badge.not-eligible{background:#fff5dc;color:#91620b}
 @media(max-width:600px){.leave-balance-list-toolbar{align-items:stretch;flex-direction:column}.leave-balance-list-toolbar input{width:100%}}
+
+
+/* Animated annual leave quota progress bars */
+.leave-progress{height:9px;background:#e9eef5;border-radius:999px;overflow:hidden;margin-top:12px}
+.leave-progress i{display:block;width:var(--leave-progress,0%);height:100%;border-radius:inherit;background:linear-gradient(90deg,#16a36a,#36c58a);transition:width 1.1s cubic-bezier(.2,.75,.25,1);animation:leave-progress-glow 2.8s ease-in-out infinite alternate}
+.leave-progress-caption{display:flex;justify-content:space-between;gap:10px;margin-top:7px;color:#718096;font-size:10px}
+.leave-progress-caption strong{color:#168454;font-size:10px;white-space:nowrap}
+.leave-table-quota{min-width:130px}
+.leave-table-quota .leave-progress{height:6px;margin-top:6px}
+.leave-progress-compact i{animation-duration:3.4s}
+@keyframes leave-progress-glow{from{filter:saturate(.92);opacity:.88}to{filter:saturate(1.2);opacity:1}}
+@media(prefers-reduced-motion:reduce){.leave-progress i{transition:none;animation:none}}
