@@ -265,6 +265,29 @@ async function createSession(env, userId) {
 }
 
 
+async function ensureUserEmployeeLinkSchema(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(users)").all();
+  const names = new Set((columns.results || []).map(column => column.name));
+  if (!names.has("employee_id")) {
+    try {
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN employee_id INTEGER REFERENCES employees(id) ON DELETE SET NULL").run();
+    } catch (error) {
+      const refreshed = await env.DB.prepare("PRAGMA table_info(users)").all();
+      if (!(refreshed.results || []).some(column => column.name === "employee_id")) throw error;
+    }
+  }
+  const [users, employees] = await Promise.all([
+    env.DB.prepare("SELECT id, full_name FROM users WHERE employee_id IS NULL").all(),
+    env.DB.prepare("SELECT id, name FROM employees").all()
+  ]);
+  for (const account of users.results || []) {
+    const key = normalizeEmployeeName(account.full_name);
+    if (!key) continue;
+    const matches = (employees.results || []).filter(employee => normalizeEmployeeName(employee.name) === key);
+    if (matches.length === 1) await env.DB.prepare("UPDATE users SET employee_id = ? WHERE id = ? AND employee_id IS NULL").bind(matches[0].id, account.id).run();
+  }
+}
+
 async function ensurePasswordRecoverySchema(env) {
   const columns = await env.DB.prepare("PRAGMA table_info(users)").all();
   const names = new Set((columns.results || []).map(column => column.name));
@@ -1001,14 +1024,16 @@ async function handleApi(request, env) {
     });
   }
 
-  // PROFIL KARYAWAN PRIBADI: hanya mengembalikan data milik akun yang sedang login
+  // PROFIL KARYAWAN PRIBADI: gunakan relasi employee_id.
   if (path === "/api/my-employee" && method === "GET") {
     const user = await currentUser(request, env);
     if (!user) return json({ success: false, message: "Silakan login." }, 401);
+    await ensureUserEmployeeLinkSchema(env);
+    const account = await env.DB.prepare("SELECT employee_id FROM users WHERE id = ?").bind(user.id).first();
     const rows = await env.DB.prepare("SELECT * FROM employees").all();
-    const matches = rows.results.filter(row =>
-      normalizeEmployeeName(row.name) === normalizeEmployeeName(user.full_name)
-    );
+    const matches = account?.employee_id
+      ? rows.results.filter(row => Number(row.id) === Number(account.employee_id))
+      : rows.results.filter(row => normalizeEmployeeName(row.name) === normalizeEmployeeName(user.full_name));
     if (!matches.length) return json({ success: false, message: "Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR." }, 404);
     if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu data karyawan. Hubungi Admin/HR." }, 409);
     return json({ success: true, employee: employeeResponse(matches[0]) });
@@ -1058,6 +1083,8 @@ async function handleApi(request, env) {
   if (path === "/api/my-id-card" && method === "GET") {
     const user = await currentUser(request, env);
     if (!user) return json({ success: false, message: "Silakan login." }, 401);
+    await ensureUserEmployeeLinkSchema(env);
+    const account = await env.DB.prepare("SELECT employee_id FROM users WHERE id = ?").bind(user.id).first();
     const normalizeName = value => String(value || "")
       .normalize("NFKC")
       .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, " ")
@@ -1070,7 +1097,9 @@ async function handleApi(request, env) {
       FROM employees e
       LEFT JOIN employee_photos p ON p.employee_id = e.id
     `).all();
-    const matches = rows.results.filter(row => normalizeName(row.name) === normalizeName(user.full_name));
+    const matches = account?.employee_id
+      ? rows.results.filter(row => Number(row.id) === Number(account.employee_id))
+      : rows.results.filter(row => normalizeName(row.name) === normalizeName(user.full_name));
     if (!matches.length) return json({ success: false, message: "Akun Anda belum terhubung dengan data karyawan. Hubungi Admin/HR." }, 404);
     if (matches.length > 1) return json({ success: false, message: "Nama akun cocok dengan lebih dari satu data karyawan. Hubungi Admin/HR." }, 409);
     const employee = employeeResponse(matches[0]);
