@@ -2271,6 +2271,16 @@ async function handleApi(request, env) {
     return json({ success: true, logs: rows.results });
   }
 
+  // Hapus seluruh riwayat, khusus Admin. Aksi pembersihan tetap dicatat sebagai jejak audit.
+  if (path === "/api/audit-logs" && method === "DELETE") {
+    if (user.role !== "admin") return json({ success: false, message: "Hanya Admin yang dapat membersihkan Audit Log." }, 403);
+    await ensureAuditLogTable(env);
+    const deleted = await env.DB.prepare("DELETE FROM audit_logs").run();
+    const deletedCount = Number(deleted.meta?.changes || 0);
+    await writeAuditLog(env, user, request, "CLEAR_LOGS", `Admin membersihkan riwayat aktivitas (${deletedCount} catatan dihapus).`);
+    return json({ success: true, deleted: deletedCount, message: `Berhasil membersihkan ${deletedCount} catatan aktivitas. Aksi pembersihan tetap tersimpan di Audit Log.` });
+  }
+
   return json({ success: false, message: "Endpoint tidak ditemukan." }, 404);
 }
 
@@ -2311,7 +2321,7 @@ export default {
       try {
         const response = await handleApi(request, env);
         // Catat setiap aksi tulis yang berhasil pada endpoint API terautentikasi.
-        if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && response.ok && !["/api/login", "/api/setup-admin", "/api/reset-admin-password", "/api/logout"].includes(url.pathname)) {
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) && response.ok && !["/api/login", "/api/setup-admin", "/api/reset-admin-password", "/api/logout", "/api/audit-logs"].includes(url.pathname)) {
           try {
             const token = getCookie(request, COOKIE_NAME);
             if (token) {
