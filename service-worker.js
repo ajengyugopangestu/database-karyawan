@@ -1,4 +1,4 @@
-const CACHE_NAME = "hris-pt-pam-shell-v1";
+const CACHE_NAME = "peopledesk-shell-v2";
 const STATIC_ASSETS = [
   "/offline.html",
   "/style.css",
