@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="auth-pending">
+<body class="auth-pending"><div class="peopledesk-splash" id="peopledeskSplash" aria-label="PeopleDesk sedang dimuat"><div class="splash-orbit"></div><div class="splash-logo-wrap"><img src="/peopledesk-512.svg" alt="PeopleDesk" class="splash-logo"></div><div class="splash-wordmark"><span>People</span><b>Desk</b></div><div class="splash-caption">PT PUTRANATA ADI MANDIRI</div><div class="splash-loading"><i></i></div></div>
   <section class="login-screen" id="loginScreen">
     <div class="login-card">
       <div class="brand login-brand"><img class="brand-logo" src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><div><strong>PeopleDesk</strong><small>PT Putranata Adi Mandiri</small></div></div>
@@ -471,5 +471,5 @@
  <script src="audit.js"></script>
  <script src="backup.js"></script>
  <script src="google-drive.js"></script>
-</body>
+<script>(()=>{const s=document.getElementById('peopledeskSplash');if(!s)return;const hide=()=>{s.classList.add('splash-hidden');setTimeout(()=>s.remove(),650)};if(document.readyState==='complete')setTimeout(hide,700);else window.addEventListener('load',()=>setTimeout(hide,550),{once:true});setTimeout(hide,3000)})();</script></body>
 </html>
