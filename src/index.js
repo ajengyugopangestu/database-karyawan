@@ -1903,7 +1903,7 @@ async function handleApi(request, env) {
     const role = String(body?.role || "");
 
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) ||
-        fullName.length < 2 || password.length < 6 || !validEmail(email) ||
+        fullName.length < 1 || password.length < 6 || !validEmail(email) ||
         !["admin", "hr", "user"].includes(role)) {
       return json({ success: false, message: "Username harus 3–40 karakter, nama minimal 2 karakter, password minimal 6 karakter, dan role harus valid." }, 400);
     }
@@ -1942,7 +1942,7 @@ async function handleApi(request, env) {
     const isActive = body?.isActive === true;
     const password = String(body?.password || "");
 
-    if (fullName.length < 2 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !validEmail(email) || !["admin", "hr", "user"].includes(role) ||
+    if (fullName.length < 1 || !/^[a-zA-Z0-9._-]{3,40}$/.test(username) || !validEmail(email) || !["admin", "hr", "user"].includes(role) ||
         (password && password.length < 6) ||
         typeof body?.isActive !== "boolean") {
       return json({ success: false, message: "Data akun tidak valid. Username harus 3–40 karakter dan password baru minimal 6 karakter." }, 400);
