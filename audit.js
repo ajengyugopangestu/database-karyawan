@@ -12,3 +12,18 @@ async function loadAuditLogs() {
 document.getElementById("auditRefresh")?.addEventListener("click",loadAuditLogs);
 document.getElementById("auditApply")?.addEventListener("click",loadAuditLogs);
 document.getElementById("auditSearch")?.addEventListener("keydown",event=>{if(event.key==="Enter")loadAuditLogs();});
+document.getElementById("auditClear")?.addEventListener("click",async()=>{
+ const confirmed=window.confirm("Bersihkan seluruh riwayat aktivitas yang tersimpan? Data log yang lama akan dihapus. Aksi pembersihan ini sendiri tetap dicatat.");
+ if(!confirmed)return;
+ const button=document.getElementById("auditClear");
+ if(button){button.disabled=true;button.textContent="Membersihkan...";}
+ try{
+  const result=await apiRequest("/api/audit-logs",{method:"DELETE",body:"{}"});
+  if(!result?.success)throw new Error(result?.message||"Gagal membersihkan Audit Log.");
+  if(typeof showToast==="function")showToast(result.message||"Audit Log berhasil dibersihkan.");
+  await loadAuditLogs();
+ }catch(error){
+  if(typeof showToast==="function")showToast(error.message||"Gagal membersihkan Audit Log.");
+  else window.alert(error.message||"Gagal membersihkan Audit Log.");
+ }finally{if(button){button.disabled=false;button.textContent="Bersihkan Log Aktivitas";}}
+});
