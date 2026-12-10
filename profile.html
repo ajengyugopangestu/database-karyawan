@@ -31,7 +31,7 @@
     @media(max-width:520px){body{padding:12px}.shell{border-radius:18px}.top{padding:21px 16px}.content{padding:25px 20px}.avatar{width:112px;height:149px;flex-basis:149px}.company{font-size:15px}.subtitle{font-size:12px}}
   </style>
 </head>
-<body>
+<body><div class="peopledesk-splash" id="peopledeskSplash" aria-label="PeopleDesk sedang dimuat"><div class="splash-orbit"></div><div class="splash-logo-wrap"><img src="/peopledesk-512.svg" alt="PeopleDesk" class="splash-logo"></div><div class="splash-wordmark"><span>People</span><b>Desk</b></div><div class="splash-caption">PT PUTRANATA ADI MANDIRI</div><div class="splash-loading"><i></i></div></div>
   <main class="shell" id="profileCard">
     <header class="top">
       <img class="logo" src="https://putranataadimandiri.com/images/logo-putranata-small.png" alt="Logo PT Putranata Adi Mandiri">
@@ -108,5 +108,5 @@
     }
     loadProfile();
   </script>
-</body>
+<script>(()=>{const s=document.getElementById('peopledeskSplash');if(!s)return;const hide=()=>{s.classList.add('splash-hidden');setTimeout(()=>s.remove(),650)};if(document.readyState==='complete')setTimeout(hide,700);else window.addEventListener('load',()=>setTimeout(hide,550),{once:true});setTimeout(hide,3000)})();</script></body>
 </html>
