@@ -320,6 +320,9 @@ $("loginForm").addEventListener("submit", async event => {
 });
 
 $("logoutButton").addEventListener("click", async () => {
+    const confirmed = window.confirm("Apakah Anda yakin ingin keluar dari PeopleDesk?");
+    if (!confirmed) return;
+
     stopSessionMonitoring();
     if (birthdayNotificationTimer) clearInterval(birthdayNotificationTimer);
     birthdayNotificationTimer = null;
