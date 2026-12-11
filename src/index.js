@@ -360,7 +360,7 @@ async function sendPasswordResetOtp(env, email, otp, recipientName = "") {
           <p style="font-size:13px;color:#475569;line-height:1.7">Kode berlaku selama <strong>2 menit</strong>, hanya dapat digunakan satu kali, dan maksimal 5 kali percobaan. Jangan bagikan kode ini kepada siapa pun.</p>
           <p style="font-size:13px;color:#64748b">Jika Anda tidak meminta reset password, abaikan email ini.</p>
         </td></tr>
-        <tr><td style="padding:18px;text-align:center;background:#f8fafc;color:#64748b;font-size:12px">Email otomatis dari PeopleDesk - PT Putranata Adi Mandiri.</td></tr>
+        <tr><td style="padding:18px;text-align:center;background:#f8fafc;color:#64748b;font-size:12px">Email otomatis dari PeopleDesk - PT Yura Elektrik.</td></tr>
       </table>
     </td></tr></table>
   </body></html>`;
