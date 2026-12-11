@@ -1044,3 +1044,61 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 .sidebar-footer{display:flex;flex-direction:column;gap:3px}.sidebar-footer strong{font-size:13px;color:var(--navy);font-weight:800}.sidebar-footer span{font-size:11px;color:#7d899d}.sidebar-footer small{font-size:10px;color:#a0a9b8;font-style:italic}
 
 .app-footer{display:flex;flex-direction:column;align-items:center;gap:3px}.app-footer strong{font-size:12px;color:var(--navy);font-weight:800}.app-footer span{padding:0;color:#7d899d;font-size:11px}.app-footer small{font-size:10px;color:#a0a9b8;font-style:italic}
+
+/* Visual refresh: soft navy workspace with a deeper navy sidebar */
+:root{
+  --navy:#1d355b;
+  --blue:#356fe0;
+  --bg:#edf2fa;
+  --text:#263b59;
+  --muted:#7486a2;
+  --line:#dce5f1;
+}
+body{background:linear-gradient(145deg,#edf2fa 0%,#f3f6fc 52%,#eaf0f9 100%)}
+.sidebar{
+  background:linear-gradient(180deg,#233f69 0%,#1b3358 100%);
+  border-right:1px solid #294873;
+  box-shadow:5px 0 22px #1b33580d;
+}
+.sidebar .brand strong{color:#fff}
+.sidebar .brand small{color:#b8c9e2}
+.sidebar .nav-label{color:#9fb4d2}
+.sidebar .nav-item{color:#d1dced}
+.sidebar .nav-item:hover,
+.sidebar .nav-item.active{
+  color:#fff;
+  background:linear-gradient(90deg,#3b6399 0%,#315681 100%);
+  box-shadow:inset 3px 0 0 #8fc5ff;
+}
+.sidebar .sidebar-note{
+  background:#2b4a75;
+  border:1px solid #3b5b86;
+  color:#eef5ff;
+}
+.sidebar .sidebar-note p{color:#c0d0e5}
+.sidebar .sidebar-footer{border-top-color:#3a557b;color:#a9bdd8}
+.sidebar .sidebar-footer strong{color:#fff}
+.sidebar .sidebar-footer span{color:#c1d0e4}
+.sidebar .sidebar-footer small{color:#91a9c8}
+.main{background:transparent}
+.topbar{border-bottom-color:#d8e2ef}
+.stat-card,.content-card{
+  border-color:#dce5f1;
+  box-shadow:0 5px 18px #29466f0a;
+}
+.card-heading{background:linear-gradient(90deg,#f8faff 0%,#fff 72%)}
+th{background:#f1f5fb;color:#71839f}
+td{border-top-color:#eaf0f7}
+.search-wrap,.toolbar select{
+  border-color:#d6e1ef;
+  box-shadow:0 2px 8px #29466f08;
+}
+.btn-light,.action-btn{background:#eaf0f8;color:#526987}
+.btn-light:hover,.action-btn:hover{background:#dfe8f4}
+.notice{background:#e5eefb;border-color:#d3e1f4;color:#536b8c}
+.notice strong{color:#294f87}
+@media(max-width:700px){
+  .sidebar{box-shadow:12px 0 32px #10284b30}
+  .menu-toggle{background:#e7eef9;color:#1d355b}
+}
+
