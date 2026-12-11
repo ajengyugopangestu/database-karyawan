@@ -1287,3 +1287,10 @@ td{border-top-color:#eaf0f7}
   .login-screen::before,.login-screen::after,.login-card{animation:none!important}
   .login-card input,.login-submit,.login-submit::after{transition:none!important}
 }
+
+@keyframes loginMobileTextIn{from{opacity:0;transform:translate3d(-50%,-8px,0)}to{opacity:1;transform:translate3d(-50%,0,0)}}
+@media(max-width:900px){
+  .login-screen::before{animation-name:loginMobileTextIn}
+  .login-screen::after{animation:loginMobileSubIn .9s .12s both}
+}
+@keyframes loginMobileSubIn{from{opacity:0;transform:translate3d(-50%,8px,0)}to{opacity:1;transform:translate3d(-50%,0,0)}}
