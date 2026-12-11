@@ -17,8 +17,14 @@
     d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(0);
     return {start,end:d.toISOString().slice(0,10),label:new Date(start+'T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric'})};
   }
+  function updateAttendanceTodayLabel(){
+    const label=$('attendanceTodayLabel');
+    if(!label) return;
+    label.textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+  }
+  updateAttendanceTodayLabel();
   const originalShowPage = window.showPage;
-  window.showPage = function(page){ originalShowPage(page); if(page==='attendance'){ $('pageTitle').textContent='Absensi'; prepareForm(); loadAttendance().catch(e=>showToast(e.message||'Gagal memuat absensi.')); } };
+  window.showPage = function(page){ originalShowPage(page); if(page==='attendance'){ $('pageTitle').textContent='Absensi'; updateAttendanceTodayLabel(); prepareForm(); loadAttendance().catch(e=>showToast(e.message||'Gagal memuat absensi.')); } };
   function prepareForm(){
     if(!isManager() || !$('attendanceEmployee') || !$('attendanceDepartment') || !$('attendanceDate')) return;
     $('attendanceEmployee').innerHTML='<option value="">Pilih karyawan</option>'+employees.map(e=>'<option value="'+escapeHTML(e.id)+'">'+escapeHTML(e.name)+' — '+escapeHTML(e.nik)+'</option>').join('');
