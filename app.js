@@ -21,7 +21,8 @@ const fields = [
     "department",
     "position",
     "joinDate",
-    "status"
+    "status",
+    "contractEndDate"
 ];
 
 let myIdCardEmployee = null;
@@ -170,6 +171,7 @@ async function loadEmployees() {
     const result = await apiRequest("/api/employees", { method: "GET" });
     employees = Array.isArray(result.employees) ? result.employees : [];
     refresh();
+    loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error));
 }
 
 async function loadUsers() {
@@ -284,8 +286,10 @@ async function initializeApplication() {
         document.body.classList.add("authenticated");
         showPage(currentUser.role === "user" ? "attendance" : "dashboard");
         startSessionMonitoring();
-        if (birthdayNotificationTimer) clearInterval(birthdayNotificationTimer);
-        birthdayNotificationTimer = setInterval(renderBirthdayReminders, 60000);
+        loadNotificationReadIds();
+        if (notificationRefreshTimer) clearInterval(notificationRefreshTimer);
+        notificationRefreshTimer = setInterval(() => loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error)), 5 * 60 * 1000);
+        loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error));
     } catch (error) {
         stopSessionMonitoring();
         currentUser = null;
@@ -608,55 +612,211 @@ $("userForm").addEventListener("submit", async event => {
 // ======================================
 
 
-/* PENGINGAT ULANG TAHUN KARYAWAN */
-let birthdayNotificationTimer = null;
-function localDateKey(date) {
+/* NOTIFIKASI TERPADU: ULANG TAHUN, CUTI, ABSENSI, DAN MASA KERJA/KONTRAK */
+let notificationRefreshTimer = null;
+let notificationItems = [];
+let notificationReadIds = new Set();
+
+function localDateKey(date = new Date()) {
     return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
 }
-function getBirthdayReminders() {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
-    return employees.filter(employee => /^\d{4}-\d{2}-\d{2}$/.test(employee.birthDate || ""))
-        .map(employee => {
-            const parts = employee.birthDate.split("-");
-            const month = Number(parts[1]), day = Number(parts[2]);
-            let nextBirthday = new Date(today.getFullYear(), month - 1, day);
-            if (Date.UTC(nextBirthday.getFullYear(), nextBirthday.getMonth(), nextBirthday.getDate()) < todayUtc) {
-                nextBirthday = new Date(today.getFullYear() + 1, month - 1, day);
+function dateAtLocalMidnight(value) {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ""))) return null;
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+}
+function daysFromToday(value) {
+    const date = dateAtLocalMidnight(value);
+    if (!date) return null;
+    const today = dateAtLocalMidnight(localDateKey());
+    return Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) -
+        Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+}
+function notificationDate(value) {
+    const date = dateAtLocalMidnight(value);
+    return date ? date.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }) : value || "—";
+}
+function notificationReadStorageKey() {
+    return "peopledesk-notification-read-" + String(currentUser?.id || currentUser?.username || "guest");
+}
+function loadNotificationReadIds() {
+    try { notificationReadIds = new Set(JSON.parse(localStorage.getItem(notificationReadStorageKey()) || "[]")); }
+    catch { notificationReadIds = new Set(); }
+}
+function saveNotificationReadIds() {
+    try { localStorage.setItem(notificationReadStorageKey(), JSON.stringify([...notificationReadIds].slice(-500))); }
+    catch { /* Penyimpanan lokal mungkin dinonaktifkan browser. */ }
+}
+function pushNotification(items, item) {
+    items.push({ ...item, id: String(item.id), read: notificationReadIds.has(String(item.id)) });
+}
+function getBirthdayNotifications(items) {
+    employees.forEach(employee => {
+        if (!employee.birthDate) return;
+        const parts = employee.birthDate.split("-");
+        if (parts.length !== 3) return;
+        const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let next = new Date(today.getFullYear(), Number(parts[1]) - 1, Number(parts[2]));
+        if (next < today) next = new Date(today.getFullYear() + 1, Number(parts[1]) - 1, Number(parts[2]));
+        const diff = Math.round((Date.UTC(next.getFullYear(), next.getMonth(), next.getDate()) -
+            Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+        if (diff !== 0 && diff !== 3) return;
+        const dateKey = localDateKey(next);
+        pushNotification(items, {
+            id: "birthday:" + employee.id + ":" + dateKey,
+            category: "Ulang tahun", icon: "🎂",
+            title: diff === 0 ? "Ulang tahun hari ini" : "Ulang tahun H-3",
+            message: employee.name + " · " + (employee.department || employee.position || "Karyawan"),
+            detail: notificationDate(dateKey), tag: diff === 0 ? "Hari ini" : "H-3", priority: 2
+        });
+    });
+}
+function getContractAndAnniversaryNotifications(items) {
+    employees.forEach(employee => {
+        if (employee.status === "Kontrak" && employee.contractEndDate) {
+            const diff = daysFromToday(employee.contractEndDate);
+            if ([0, 3, 7, 14, 30].includes(diff)) {
+                const label = diff === 0 ? "Berakhir hari ini" : "Berakhir H-" + diff;
+                pushNotification(items, {
+                    id: "contract:" + employee.id + ":" + employee.contractEndDate,
+                    category: "Masa kontrak", icon: "📑",
+                    title: "Kontrak " + label.toLowerCase(),
+                    message: employee.name + " · " + (employee.department || employee.position || "Karyawan"),
+                    detail: "Tanggal akhir: " + notificationDate(employee.contractEndDate),
+                    tag: diff === 0 ? "Hari ini" : "H-" + diff, priority: diff <= 7 ? 1 : 3
+                });
             }
-            const birthdayUtc = Date.UTC(nextBirthday.getFullYear(), nextBirthday.getMonth(), nextBirthday.getDate());
-            return { ...employee, nextBirthday, daysUntil: Math.round((birthdayUtc - todayUtc) / 86400000) };
-        })
-        .filter(item => item.daysUntil <= 30)
-        .sort((a, b) => a.daysUntil - b.daysUntil || (a.name || "").localeCompare(b.name || ""));
+        }
+        const joined = dateAtLocalMidnight(employee.joinDate);
+        if (!joined) return;
+        const anniversary = new Date(joined.getFullYear() + 1, joined.getMonth(), joined.getDate());
+        const anniversaryKey = localDateKey(anniversary);
+        const diff = daysFromToday(anniversaryKey);
+        if (diff === 0 || diff === 3) {
+            pushNotification(items, {
+                id: "anniversary:" + employee.id + ":" + anniversaryKey,
+                category: "Masa kerja", icon: "🏅",
+                title: diff === 0 ? "Genap 1 tahun masa kerja hari ini" : "Masa kerja 1 tahun H-3",
+                message: employee.name + " · " + (employee.department || employee.position || "Karyawan"),
+                detail: "Tanggal mulai: " + notificationDate(employee.joinDate),
+                tag: diff === 0 ? "Hari ini" : "H-3", priority: 2
+            });
+        }
+    });
 }
-function renderBirthdayReminders() {
-    const reminders = getBirthdayReminders();
-    const urgentCount = reminders.filter(item => item.daysUntil === 0 || item.daysUntil === 3).length;
+function getLeaveNotifications(items, leaveRows) {
+    const manager = canManageEmployees;
+    const now = Date.now();
+    leaveRows.forEach(row => {
+        if (manager && row.status === "pending") {
+            pushNotification(items, {
+                id: "leave-pending:" + row.id, category: "Pengajuan cuti", icon: "📄",
+                title: "Pengajuan cuti menunggu persetujuan",
+                message: (row.name || "Karyawan") + " · " + (row.days || 0) + " hari",
+                detail: notificationDate(row.startDate || row.start_date) + " – " + notificationDate(row.endDate || row.end_date),
+                tag: "Perlu ditinjau", priority: 1
+            });
+        } else if (!manager && ["approved", "rejected"].includes(row.status)) {
+            const changed = Date.parse(row.decided_at || row.decidedAt || row.created_at || row.createdAt || "");
+            if (Number.isFinite(changed) && now - changed <= 30 * 86400000) {
+                const approved = row.status === "approved";
+                pushNotification(items, {
+                    id: "leave-result:" + row.id + ":" + row.status, category: "Pengajuan cuti", icon: approved ? "✅" : "⚠️",
+                    title: approved ? "Pengajuan cuti disetujui" : "Pengajuan cuti ditolak",
+                    message: (row.days || 0) + " hari · " + (row.reason || "Pengajuan cuti"),
+                    detail: notificationDate(row.startDate || row.start_date) + " – " + notificationDate(row.endDate || row.end_date),
+                    tag: approved ? "Disetujui" : "Ditolak", priority: 2
+                });
+            }
+        }
+    });
+}
+function getAttendanceNotifications(items, attendanceRows) {
+    const now = new Date();
+    const today = localDateKey();
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const byEmployee = new Map(attendanceRows.filter(row => row.attendanceDate === today).map(row => [String(row.employeeId), row]));
+    const targets = canManageEmployees ? employees : employees.filter(employee =>
+        String(employee.name || "").trim().toLocaleLowerCase("id-ID") === String(currentUser?.fullName || "").trim().toLocaleLowerCase("id-ID"));
+    targets.forEach(employee => {
+        const row = byEmployee.get(String(employee.id));
+        const excused = row && ["Izin", "Sakit", "Cuti"].includes(row.status);
+        if (excused) return;
+        if (!row && minutes >= 9 * 60) {
+            pushNotification(items, {
+                id: "attendance-missing-in:" + employee.id + ":" + today,
+                category: "Absensi", icon: "⏰", title: "Belum melakukan check-in",
+                message: employee.name + " · " + (employee.department || employee.position || "Karyawan"),
+                detail: "Belum ada catatan absensi hari ini.", tag: "Belum check-in", priority: 1
+            });
+            return;
+        }
+        if (!row) return;
+        if (row.status === "Hadir" && row.checkIn && row.checkIn > "08:00") {
+            pushNotification(items, {
+                id: "attendance-late:" + employee.id + ":" + today,
+                category: "Absensi", icon: "🕗", title: "Karyawan terlambat",
+                message: employee.name + " · Check-in " + row.checkIn,
+                detail: "Jam kerja dimulai pukul 08.00 WIB.", tag: "Terlambat", priority: 2
+            });
+        }
+        if (row.status === "Hadir" && row.checkIn && !row.checkOut && minutes >= 17 * 60) {
+            pushNotification(items, {
+                id: "attendance-missing-out:" + employee.id + ":" + today,
+                category: "Absensi", icon: "🚪", title: "Belum melakukan check-out",
+                message: employee.name + " · " + (employee.department || employee.position || "Karyawan"),
+                detail: "Jam kerja berakhir pukul 17.00 WIB.", tag: "Belum check-out", priority: 1
+            });
+        }
+    });
+}
+async function loadNotifications() {
+    if (!currentUser) return;
+    const today = localDateKey();
+    const year = today.slice(0, 4);
+    const [attendanceResult, leaveResult] = await Promise.allSettled([
+        apiRequest("/api/attendance?from=" + today + "&to=" + today, { method: "GET" }),
+        apiRequest("/api/leave-requests?year=" + year, { method: "GET" })
+    ]);
+    const items = [];
+    getBirthdayNotifications(items);
+    getContractAndAnniversaryNotifications(items);
+    if (leaveResult.status === "fulfilled") getLeaveNotifications(items, leaveResult.value.requests || []);
+    if (attendanceResult.status === "fulfilled") getAttendanceNotifications(items, attendanceResult.value.attendance || []);
+    notificationItems = items.sort((a, b) => a.priority - b.priority || a.category.localeCompare(b.category) || a.message.localeCompare(b.message));
+    renderNotifications();
+}
+function renderNotifications() {
+    const unread = notificationItems.filter(item => !item.read).length;
     const badge = $("notificationBadge");
-    badge.textContent = urgentCount > 99 ? "99+" : String(urgentCount);
-    badge.hidden = urgentCount === 0;
-
-    $("notificationList").innerHTML = reminders.length ? reminders.map(item => {
-        const dateText = item.nextBirthday.toLocaleDateString("id-ID", { day: "2-digit", month: "long" });
-        const label = item.daysUntil === 0 ? "Hari ini" : item.daysUntil === 3 ? "H-3" : "H-" + item.daysUntil;
-        const tagClass = item.daysUntil === 0 ? "birthday-today" : item.daysUntil === 3 ? "birthday-h3" : "";
-        const title = item.daysUntil === 0 ? "Ulang tahun hari ini" : item.daysUntil === 3 ? "Ulang tahun dalam 3 hari" : "Ulang tahun mendatang";
-        return '<article class="notification-item"><div class="notification-icon">🎂</div><div class="notification-copy"><strong>' +
-            escapeHTML(title) + '</strong><span>' + escapeHTML(item.name || "Tanpa nama") + '</span><small>' +
-            escapeHTML(item.department || item.position || "Karyawan") + ' · ' + dateText +
-            '</small></div><span class="birthday-tag ' + tagClass + '">' + label + '</span></article>';
-    }).join("") : '<div class="notification-empty">Tidak ada pengingat ulang tahun dalam 30 hari ke depan.</div>';
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.hidden = unread === 0;
+    $("notificationSummary").textContent = notificationItems.length
+        ? notificationItems.length + " notifikasi · " + unread + " belum dibaca"
+        : "Tidak ada pengingat atau aktivitas baru";
+    $("notificationMarkRead").hidden = unread === 0;
+    $("notificationList").innerHTML = notificationItems.length ? notificationItems.map(item =>
+        '<article class="notification-item' + (item.read ? ' notification-read' : '') + '"><div class="notification-icon">' + item.icon +
+        '</div><div class="notification-copy"><strong>' + escapeHTML(item.title) + '</strong><span>' + escapeHTML(item.message) +
+        '</span><small>' + escapeHTML(item.category + " · " + item.detail) + '</small></div><span class="birthday-tag">' +
+        escapeHTML(item.tag) + '</span></article>'
+    ).join("") : '<div class="notification-empty">Belum ada notifikasi untuk saat ini.</div>';
 }
-
+$("notificationMarkRead").addEventListener("click", () => {
+    notificationItems.forEach(item => { item.read = true; notificationReadIds.add(item.id); });
+    saveNotificationReadIds();
+    renderNotifications();
+});
 $("notificationBell").addEventListener("click", event => {
     event.stopPropagation();
     const panel = $("notificationPanel");
     const willOpen = panel.hidden;
     panel.hidden = !willOpen;
     $("notificationBell").setAttribute("aria-expanded", String(willOpen));
-    if (willOpen) renderBirthdayReminders();
+    if (willOpen) loadNotifications().catch(error => {
+        $("notificationList").innerHTML = '<div class="notification-empty">Notifikasi belum dapat dimuat. ' + escapeHTML(error.message) + '</div>';
+    });
 });
 document.addEventListener("click", event => {
     if (!event.target.closest(".notification-wrap")) {
