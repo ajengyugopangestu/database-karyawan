@@ -1012,8 +1012,32 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
 @keyframes leave-progress-glow{from{filter:saturate(.92);opacity:.88}to{filter:saturate(1.2);opacity:1}}
 @media(prefers-reduced-motion:reduce){.leave-progress i{transition:none;animation:none}}
 
-/* PeopleDesk branded animated splash */
-.peopledesk-splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 35%,#1c4d91,#102b58 52%,#071a39);color:#fff;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}.peopledesk-splash.splash-hidden{opacity:0;visibility:hidden;pointer-events:none}.splash-logo-wrap{width:clamp(150px,28vw,210px);aspect-ratio:1;border-radius:30px;overflow:hidden;box-shadow:0 22px 65px #0008;animation:splash-pop .85s cubic-bezier(.2,.8,.2,1) both;z-index:2}.splash-logo{width:100%;height:100%;display:block}.splash-wordmark{margin-top:24px;font:800 clamp(30px,6vw,42px) Arial,sans-serif;letter-spacing:-1.5px;animation:splash-rise .8s .18s both}.splash-wordmark b{color:#ff9d00}.splash-caption{margin-top:8px;font:700 10px Arial,sans-serif;letter-spacing:3px;color:#c9d8f1;animation:splash-rise .8s .28s both}.splash-loading{width:116px;height:3px;margin-top:34px;border-radius:9px;background:#ffffff35;overflow:hidden}.splash-loading i{display:block;width:42%;height:100%;background:linear-gradient(90deg,#ff9d00,#ffe08a);animation:splash-progress 1.25s ease-in-out infinite}.splash-orbit{position:absolute;width:min(75vw,520px);aspect-ratio:1;border:1px solid #8dbfff35;border-radius:50%;animation:splash-spin 18s linear infinite}.splash-orbit:after{content:'';position:absolute;top:12%;left:17%;width:8px;height:8px;border-radius:50%;background:#ffb32e;box-shadow:0 0 18px #ffb32e}@keyframes splash-pop{0%{opacity:0;transform:translateY(22px) scale(.82)}70%{transform:translateY(-4px) scale(1.03)}100%{opacity:1;transform:none}}@keyframes splash-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes splash-progress{0%{transform:translateX(-120%)}100%{transform:translateX(270%)}}@keyframes splash-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.peopledesk-splash *{animation:none!important}.peopledesk-splash{transition:none}}
+/* PeopleDesk x PT Yura Elektrik — animated electrical splash screen */
+.peopledesk-splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#173f73 0%,#102b50 44%,#071426 100%);color:#fff;opacity:1;visibility:visible;transition:opacity .6s ease,visibility .6s ease}
+.peopledesk-splash.splash-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.splash-grid{position:absolute;inset:0;opacity:.13;background-image:linear-gradient(#8dbfff24 1px,transparent 1px),linear-gradient(90deg,#8dbfff24 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at center,#000 10%,transparent 78%)}
+.splash-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px 22px}
+.splash-logo-wrap{width:clamp(250px,58vw,390px);height:clamp(86px,20vw,132px);display:flex;align-items:center;justify-content:center;animation:splash-logo-reveal 1s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 12px 30px #0007)}
+.splash-logo{width:100%;height:100%;display:block;object-fit:contain}
+.splash-wordmark{margin-top:26px;font:800 clamp(34px,7vw,48px)/1 Arial,sans-serif;letter-spacing:-1.8px;animation:splash-rise .8s .2s both}
+.splash-wordmark b{color:#ff9d24}
+.splash-caption{margin-top:12px;font:600 9px/1.5 Arial,sans-serif;letter-spacing:2.7px;color:#c3d7f2;animation:splash-rise .8s .32s both}
+.splash-company{margin-top:12px;font:800 12px Arial,sans-serif;letter-spacing:3.5px;color:#ffb44a;animation:splash-rise .8s .42s both}
+.splash-loading{width:148px;height:3px;margin-top:34px;border-radius:9px;background:#ffffff2e;overflow:hidden;box-shadow:0 0 16px #268dff35}
+.splash-loading i{display:block;width:38%;height:100%;border-radius:9px;background:linear-gradient(90deg,#168bff,#8edbff,#ffad32);box-shadow:0 0 12px #56baff;animation:splash-progress 1.35s ease-in-out infinite}
+.splash-orbit{position:absolute;width:min(82vw,590px);aspect-ratio:1;border:1px solid #78baff24;border-radius:50%;animation:splash-spin 24s linear infinite}
+.splash-orbit:before{content:'';position:absolute;inset:12%;border:1px solid #ffb44a20;border-radius:50%;transform:rotateX(67deg) rotate(-24deg)}
+.splash-orbit:after{content:'';position:absolute;top:12%;left:17%;width:9px;height:9px;border-radius:50%;background:#ffb43d;box-shadow:0 0 10px 3px #ffad3280,0 0 28px #ffad32}
+.splash-energy{position:absolute;z-index:1;width:min(62vw,430px);height:1px;background:linear-gradient(90deg,transparent,#279affaa,transparent);filter:drop-shadow(0 0 5px #249bff);opacity:0;transform:rotate(-28deg);animation:splash-energy-flash 4.2s ease-in-out infinite}
+.energy-one{top:34%;left:-12%}.energy-two{bottom:31%;right:-12%;transform:rotate(28deg);animation-delay:2.1s}
+.splash-bottom-label{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));font:600 8px Arial,sans-serif;letter-spacing:2.5px;color:#91a9c8a8;text-align:center}
+@keyframes splash-logo-reveal{0%{opacity:0;transform:translateY(18px) scale(.92);filter:brightness(1.8) drop-shadow(0 0 0 #168bff)}65%{opacity:1;filter:brightness(1.15) drop-shadow(0 0 20px #168bff70)}100%{opacity:1;transform:none;filter:drop-shadow(0 12px 30px #0007)}}
+@keyframes splash-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes splash-progress{0%{transform:translateX(-125%)}100%{transform:translateX(290%)}}
+@keyframes splash-spin{to{transform:rotate(360deg)}}
+@keyframes splash-energy-flash{0%,12%,100%{opacity:0;transform:translateX(-12%) rotate(-28deg)}17%{opacity:.85}23%{opacity:0;transform:translateX(18%) rotate(-28deg)}}
+@media(max-width:480px){.splash-logo-wrap{width:min(78vw,320px);height:100px}.splash-wordmark{margin-top:22px}.splash-caption{font-size:8px;letter-spacing:2px}.splash-company{font-size:11px}.splash-bottom-label{font-size:7px;letter-spacing:1.8px}}
+@media(prefers-reduced-motion:reduce){.peopledesk-splash *{animation:none!important}.peopledesk-splash{transition:none}}
 
 .btn-danger{background:#fff0f0;color:#b42318;border:1px solid #ffd5d2}.btn-danger:hover{background:#ffe3e1}.btn-danger:disabled{opacity:.65;cursor:wait}
 
