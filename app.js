@@ -190,6 +190,7 @@ async function loadCurrentUser() {
     $("userAvatar").textContent = initials(name);
     document.querySelectorAll("[data-manage-only]").forEach(el => el.hidden = !canManageEmployees);
     document.querySelectorAll("[data-user-only]").forEach(el => el.hidden = currentUser.role !== "user");
+    document.querySelectorAll("[data-self-attendance]").forEach(el => el.hidden = !["user", "hr"].includes(currentUser.role));
     document.querySelectorAll("[data-admin-only]").forEach(el => el.hidden = currentUser.role !== "admin");
     $("storageStatus").textContent = "Cloudflare D1";
 }
