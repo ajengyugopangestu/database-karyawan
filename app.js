@@ -633,42 +633,36 @@ function getBirthdayReminders() {
 }
 function renderBirthdayReminders() {
     const reminders = getBirthdayReminders();
-    const todayCount = reminders.filter(item => item.daysUntil === 0).length;
-    const h3Count = reminders.filter(item => item.daysUntil === 3).length;
-    $("birthdaySummary").textContent = todayCount || h3Count
-        ? todayCount + " ulang tahun hari ini · " + h3Count + " ulang tahun dalam 3 hari"
-        : "Tidak ada ulang tahun hari ini atau dalam 3 hari ke depan.";
-    $("birthdayList").innerHTML = reminders.length ? reminders.map(item => {
+    const urgentCount = reminders.filter(item => item.daysUntil === 0 || item.daysUntil === 3).length;
+    const badge = $("notificationBadge");
+    badge.textContent = urgentCount > 99 ? "99+" : String(urgentCount);
+    badge.hidden = urgentCount === 0;
+
+    $("notificationList").innerHTML = reminders.length ? reminders.map(item => {
         const dateText = item.nextBirthday.toLocaleDateString("id-ID", { day: "2-digit", month: "long" });
         const label = item.daysUntil === 0 ? "Hari ini" : item.daysUntil === 3 ? "H-3" : "H-" + item.daysUntil;
         const tagClass = item.daysUntil === 0 ? "birthday-today" : item.daysUntil === 3 ? "birthday-h3" : "";
-        return '<div class="birthday-row"><div class="birthday-avatar">' + escapeHTML(initials(item.name)) +
-            '</div><div class="birthday-person"><strong>' + escapeHTML(item.name || "Tanpa nama") +
-            '</strong><small>' + escapeHTML(item.department || item.position || "Karyawan") + ' · ' + dateText +
-            '</small></div><span class="birthday-tag ' + tagClass + '">' + label + '</span></div>';
-    }).join("") : '<div class="birthday-empty">Belum ada tanggal lahir atau tidak ada ulang tahun dalam 30 hari ke depan.</div>';
-    if ("Notification" in window && Notification.permission === "granted") {
-        reminders.filter(item => item.daysUntil === 0 || item.daysUntil === 3).forEach(item => {
-            const kind = item.daysUntil === 0 ? "today" : "h3";
-            const key = "birthday-" + localDateKey(new Date()) + "-" + item.id + "-" + kind;
-            if (sessionStorage.getItem(key)) return;
-            const title = item.daysUntil === 0 ? "Ulang tahun karyawan hari ini 🎂" : "Pengingat ulang tahun H-3 🎂";
-            const body = item.daysUntil === 0 ? "Hari ini " + item.name + " berulang tahun." : item.name + " akan berulang tahun 3 hari lagi.";
-            const notification = new Notification(title, { body, tag: key });
-            notification.onclick = () => { window.focus(); notification.close(); };
-            sessionStorage.setItem(key, "sent");
-        });
-    }
+        const title = item.daysUntil === 0 ? "Ulang tahun hari ini" : item.daysUntil === 3 ? "Ulang tahun dalam 3 hari" : "Ulang tahun mendatang";
+        return '<article class="notification-item"><div class="notification-icon">🎂</div><div class="notification-copy"><strong>' +
+            escapeHTML(title) + '</strong><span>' + escapeHTML(item.name || "Tanpa nama") + '</span><small>' +
+            escapeHTML(item.department || item.position || "Karyawan") + ' · ' + dateText +
+            '</small></div><span class="birthday-tag ' + tagClass + '">' + label + '</span></article>';
+    }).join("") : '<div class="notification-empty">Tidak ada pengingat ulang tahun dalam 30 hari ke depan.</div>';
 }
-$("enableBirthdayNotifications").addEventListener("click", async () => {
-    if (!("Notification" in window)) return showToast("Browser ini belum mendukung notifikasi.");
-    try {
-        const permission = await Notification.requestPermission();
-        if (permission === "granted") {
-            showToast("Notifikasi ulang tahun berhasil diaktifkan.");
-            renderBirthdayReminders();
-        } else showToast("Izin notifikasi belum diberikan. Periksa pengaturan browser.");
-    } catch (error) { showToast("Tidak dapat mengaktifkan notifikasi browser."); }
+
+$("notificationBell").addEventListener("click", event => {
+    event.stopPropagation();
+    const panel = $("notificationPanel");
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    $("notificationBell").setAttribute("aria-expanded", String(willOpen));
+    if (willOpen) renderBirthdayReminders();
+});
+document.addEventListener("click", event => {
+    if (!event.target.closest(".notification-wrap")) {
+        $("notificationPanel").hidden = true;
+        $("notificationBell").setAttribute("aria-expanded", "false");
+    }
 });
 
 function renderDashboard() {
