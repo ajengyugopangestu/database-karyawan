@@ -485,8 +485,11 @@ body.auth-pending .sidebar,body.auth-pending .main{display:none}
 @media(max-width:700px){.birthday-card{padding:16px}.birthday-heading{align-items:stretch;flex-direction:column}.birthday-notify-btn{width:100%}.birthday-list{grid-template-columns:1fr}}
 
 
-/* Logo resmi PT Putranata Adi Mandiri */
-.brand-logo{width:42px;height:42px;flex:0 0 42px;object-fit:contain;display:block}
+/* Logo horizontal PT Yura Elektrik — diperbesar agar identitas terbaca */
+.brand-logo{width:112px;height:66px;flex:0 0 112px;object-fit:contain;display:block}
+.sidebar .brand-logo{width:82px;height:64px;flex-basis:82px}
+.login-brand .brand-logo{width:132px;height:78px;flex-basis:132px}
+@media(max-width:700px){.sidebar .brand-logo{width:76px;height:60px;flex-basis:76px}.login-brand .brand-logo{width:118px;height:70px;flex-basis:118px}}
 
 /* PeopleDesk additional modules */
 .two-column-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
