@@ -58,7 +58,7 @@ function drawCardFitText(ctx,text,x,y,max,font,color,align="left"){
 function drawCompanyLogo(ctx,img,x,y,size){
  ctx.save();ctx.fillStyle="#fff";ctx.beginPath();ctx.roundRect(x,y,size,size,Math.round(size*.22));ctx.fill();
  if(img){ctx.drawImage(img,x+size*.12,y+size*.12,size*.76,size*.76);}
- else throw new Error("Logo PT Putranata tidak berhasil dimuat.");
+ else throw new Error("Logo PT Yura Elektrik tidak berhasil dimuat.");
  ctx.restore();
 }
 function drawCardSkyline(ctx,x,y,w,h){
@@ -143,7 +143,7 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
    return;
   }
   const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Gagal membuat file gambar.");
-  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="PT-Putranata-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
+  const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="PT-Yura-Elektrik-ID-Card-"+String(e.nik||e.id||"employee").replace(/[^a-z0-9_-]/gi,"_")+".png";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);showToast("ID Card dua sisi berhasil dibuat.");
  }catch(err){showToast(err.message||"Gagal mengunduh ID Card.");}
  finally{btn.disabled=false;btn.textContent="Download ID Card (PNG)";}
 });
