@@ -7,7 +7,7 @@ const ITERATIONS = 100000;
 const EMPLOYEE_FIELDS = [
   "nik", "name", "gender", "birthPlace", "birthDate",
   "religion", "office", "phone", "email", "address",
-  "education", "department", "position", "joinDate", "status"
+  "education", "department", "position", "joinDate", "status", "contractEndDate"
 ];
 
 const COLUMN_MAP = {
@@ -25,7 +25,8 @@ const COLUMN_MAP = {
   department: "department",
   position: "position",
   joinDate: "join_date",
-  status: "status"
+  status: "status",
+  contractEndDate: "contract_end_date"
 };
 
 function normalizeEmployeeName(value) {
@@ -185,6 +186,14 @@ async function readBody(request) {
   }
 }
 
+async function ensureEmployeeContractSchema(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(employees)").all();
+  const names = new Set(columns.results.map(column => column.name));
+  if (!names.has("contract_end_date")) {
+    await env.DB.prepare("ALTER TABLE employees ADD COLUMN contract_end_date TEXT DEFAULT ''").run();
+  }
+}
+
 function employeeResponse(row) {
   return {
     id: String(row.id),
@@ -203,6 +212,7 @@ function employeeResponse(row) {
     position: row.position,
     joinDate: row.join_date,
     status: row.status,
+    contractEndDate: row.contract_end_date || "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     photoUrl: `/api/employees/${row.id}/photo`
@@ -1029,6 +1039,7 @@ async function handleApi(request, env) {
     const user = await currentUser(request, env);
     if (!user) return json({ success: false, message: "Silakan login." }, 401);
     await ensureUserEmployeeLinkSchema(env);
+    await ensureEmployeeContractSchema(env);
     const account = await env.DB.prepare("SELECT employee_id FROM users WHERE id = ?").bind(user.id).first();
     const rows = await env.DB.prepare("SELECT * FROM employees").all();
     const matches = account?.employee_id
@@ -1800,6 +1811,7 @@ async function handleApi(request, env) {
 
   // DAFTAR KARYAWAN
   if (path === "/api/employees" && method === "GET") {
+    await ensureEmployeeContractSchema(env);
     const result = await env.DB.prepare(
       "SELECT * FROM employees ORDER BY id DESC"
     ).all();
@@ -1812,6 +1824,7 @@ async function handleApi(request, env) {
 
   // TAMBAH KARYAWAN
   if (path === "/api/employees" && method === "POST") {
+    await ensureEmployeeContractSchema(env);
     if (!canManage(user)) return json({ success: false, message: "Akses ditolak." }, 403);
 
     const body = await readBody(request);
@@ -1845,6 +1858,7 @@ async function handleApi(request, env) {
   const employeeMatch = path.match(/^\/api\/employees\/(\d+)$/);
 
   if (employeeMatch && method === "PUT") {
+    await ensureEmployeeContractSchema(env);
     if (!canManage(user)) return json({ success: false, message: "Akses ditolak." }, 403);
 
     const body = await readBody(request);
