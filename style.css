@@ -1102,3 +1102,14 @@ td{border-top-color:#eaf0f7}
   .menu-toggle{background:#e7eef9;color:#1d355b}
 }
 
+/* PeopleDesk header identity */
+.header-subtitle{
+  margin-top:5px;
+  color:#7186a5;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:1.35px;
+}
+@media(max-width:700px){
+  .header-subtitle{font-size:8px;letter-spacing:.9px;margin-top:4px}
+}
