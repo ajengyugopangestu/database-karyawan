@@ -1101,6 +1101,9 @@ function openDetail(employee) {
             : "",
         employee.status
             ? `Status: ${employee.status}`
+            : "",
+        employee.contractEndDate
+            ? `Tanggal Berakhir Kontrak: ${formatDate(employee.contractEndDate)}`
             : ""
     ].filter(Boolean).join(" • ");
 
