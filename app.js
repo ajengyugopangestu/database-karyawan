@@ -171,7 +171,6 @@ async function loadEmployees() {
     const result = await apiRequest("/api/employees", { method: "GET" });
     employees = Array.isArray(result.employees) ? result.employees : [];
     refresh();
-    loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error));
 }
 
 async function loadUsers() {
@@ -281,12 +280,12 @@ async function initializeApplication() {
     document.body.classList.add("auth-pending");
     try {
         await loadCurrentUser();
+        loadNotificationReadIds();
         await loadEmployees();
         document.body.classList.remove("auth-pending");
         document.body.classList.add("authenticated");
         showPage(currentUser.role === "user" ? "attendance" : "dashboard");
         startSessionMonitoring();
-        loadNotificationReadIds();
         if (notificationRefreshTimer) clearInterval(notificationRefreshTimer);
         notificationRefreshTimer = setInterval(() => loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error)), 5 * 60 * 1000);
         loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error));
@@ -969,7 +968,7 @@ function updateDepartmentFilter() {
 function refresh() {
     renderDashboard();
     renderEmployees();
-    renderBirthdayReminders();
+    loadNotifications().catch(error => console.warn("PeopleDesk notifications:", error));
 }
 
 // ======================================
