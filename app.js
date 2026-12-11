@@ -87,7 +87,7 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   c.width=M*2+W*2+G;c.height=H+M*2;const ctx=c.getContext("2d"),navy="#08295c",deep="#061f49",blue="#087cf0",ink="#102653",muted="#536687";
   ctx.fillStyle="#f1f4f9";ctx.fillRect(0,0,c.width,c.height);
   const photo=e.photoDataUrl?await loadCardImage(e.photoDataUrl).catch(()=>null):null;
-  const logo=await loadCardImage("/api/public-company-logo").catch(()=>null);
+  const logo=await loadCardImage("/yura-elektrik-logo.svg").catch(()=>null);
   const card=x=>{ctx.beginPath();ctx.roundRect(x,top,W,H,52);ctx.fillStyle="#fff";ctx.fill();ctx.save();ctx.beginPath();ctx.roundRect(x,top,W,H,52);ctx.clip();};
   // FRONT: company identity, moderately sized portrait, name and employee ID
   card(fx);
@@ -1201,7 +1201,7 @@ async function generateEmployeeQRCode() {
                     logo.onload = resolve;
                     logo.onerror = () => reject(new Error("Logo perusahaan tidak dapat dimuat."));
                 });
-                logo.src = "/api/public-company-logo";
+                logo.src = "/yura-elektrik-logo.svg";
                 await logoLoaded;
 
                 const ctx = qrCanvas.getContext("2d");
