@@ -420,6 +420,9 @@ function showPage(page) {
     $("pageTitle").textContent = ({
         dashboard: "Dashboard",
         employees: "Daftar Karyawan",
+        departments: "Departemen & Jabatan",
+        calendar: "Kalender & Ulang Tahun",
+        reports: "Laporan Karyawan",
         users: "Manajemen Pengguna",
         audit: "Audit Log Aktivitas",
         kpi: "KPI Karyawan",
