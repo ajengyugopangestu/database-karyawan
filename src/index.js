@@ -1141,7 +1141,7 @@ async function handleApi(request, env) {
 
   // LOGO PERUSAHAAN SAME-ORIGIN UNTUK MENCEGAH CANVAS TERCEMAR CORS
   if (path === "/api/public-company-logo" && method === "GET") {
-    const logoResponse = await fetch("https://putranataadimandiri.com/images/logo-putranata-small.png", {
+    const logoResponse = await fetch("https://raw.githubusercontent.com/ajengyugopangestu/database-karyawan/main/yura-elektrik-logo.svg", {
       headers: { "Accept": "image/avif,image/webp,image/png,image/*" }
     });
     if (!logoResponse.ok) return new Response("Logo tidak tersedia", { status: 502 });
