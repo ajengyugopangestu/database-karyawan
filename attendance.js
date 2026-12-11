@@ -164,14 +164,15 @@
   }
   function updateCameraPunchState(){
     if(!$('submitCheckIn'))return;
-    const today=records.find(r=>r.attendanceDate===localISODate()),checkedIn=Boolean(today?.checkIn),checkedOut=Boolean(today?.checkOut);
+    const today=records.find(r=>r.attendanceDate===localISODate()&&String(r.name||'').trim().toLocaleLowerCase('id-ID')===String(currentUser?.fullName||'').trim().toLocaleLowerCase('id-ID')),checkedIn=Boolean(today?.checkIn),checkedOut=Boolean(today?.checkOut);
     $('submitCheckIn').disabled=!capturedPhoto||checkedIn;
     $('submitCheckOut').disabled=!capturedPhoto||!checkedIn||checkedOut;
     $('attendancePunchMessage').textContent=checkedOut?'Absensi hari ini sudah lengkap.':checkedIn?'Check-in tercatat pukul '+today.checkIn+'. Ambil foto baru untuk check-out.':'Ambil foto melalui kamera untuk melakukan check-in.';
   }
   function renderUserHistory(){
     const target=$('userAttendanceRows');if(!target)return;
-    target.innerHTML=records.length?records.map(r=>'<tr><td>'+new Date(r.attendanceDate+'T00:00:00').toLocaleDateString('id-ID')+'</td><td><span class="attendance-status status-hadir">Hadir</span></td><td>'+escapeHTML(r.checkIn||'—')+'</td><td>'+escapeHTML(r.checkOut||'—')+'</td><td>'+(r.hasCheckInPhoto?'<a href="/api/attendance/'+r.id+'/photo/check-in" target="_blank" rel="noopener">Foto masuk</a>':'—')+(r.hasCheckOutPhoto?' · <a href="/api/attendance/'+r.id+'/photo/check-out" target="_blank" rel="noopener">Foto pulang</a>':'')+'</td></tr>').join(''):'<tr><td colspan="5">Belum ada absensi pada bulan ini.</td></tr>';
+    const ownRecords=records.filter(r=>String(r.name||'').trim().toLocaleLowerCase('id-ID')===String(currentUser?.fullName||'').trim().toLocaleLowerCase('id-ID'));
+    target.innerHTML=ownRecords.length?ownRecords.map(r=>'<tr><td>'+new Date(r.attendanceDate+'T00:00:00').toLocaleDateString('id-ID')+'</td><td><span class="attendance-status status-hadir">Hadir</span></td><td>'+escapeHTML(r.checkIn||'—')+'</td><td>'+escapeHTML(r.checkOut||'—')+'</td><td>'+(r.hasCheckInPhoto?'<a href="/api/attendance/'+r.id+'/photo/check-in" target="_blank" rel="noopener">Foto masuk</a>':'—')+(r.hasCheckOutPhoto?' · <a href="/api/attendance/'+r.id+'/photo/check-out" target="_blank" rel="noopener">Foto pulang</a>':'')+'</td></tr>').join(''):'<tr><td colspan="5">Belum ada absensi pada bulan ini.</td></tr>';
   }
   async function punch(action){
     if(!capturedPhoto){showToast('Ambil foto dari kamera terlebih dahulu.');return;}
