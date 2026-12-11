@@ -1113,3 +1113,72 @@ td{border-top-color:#eaf0f7}
 @media(max-width:700px){
   .header-subtitle{font-size:8px;letter-spacing:.9px;margin-top:4px}
 }
+
+/* Shared application header — one consistent treatment across every module */
+.topbar{
+  min-height:112px;
+  height:auto;
+  padding:16px 20px;
+  gap:18px;
+  border:1px solid #d8e4f3;
+  border-bottom-color:#cbd9eb;
+  border-radius:0 0 16px 16px;
+  margin:0 0 27px;
+  background:linear-gradient(112deg,#e4edf9 0%,#edf3fb 48%,#f8fafd 100%);
+  box-shadow:0 5px 18px #29466f0c;
+}
+.topbar>div:nth-child(2){min-width:0;flex:1}
+.topbar .eyebrow{
+  color:#627b9e;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:1.25px;
+  line-height:1.4;
+}
+.topbar h1{
+  margin:4px 0 0;
+  color:#1d355b;
+  font-size:23px;
+  line-height:1.25;
+  letter-spacing:-.35px;
+}
+.topbar .header-subtitle{
+  margin-top:5px;
+  color:#7186a5;
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:1.25px;
+  line-height:1.4;
+}
+.top-actions{flex-shrink:0}
+.topbar .local-pill{
+  background:#f8fbff;
+  border-color:#d4e0ef;
+}
+.topbar .avatar{
+  background:#dce8f7;
+  color:#294f7d;
+  border:1px solid #cbd9eb;
+}
+@media(max-width:700px){
+  .topbar{
+    min-height:82px;
+    padding:10px 11px;
+    gap:9px;
+    margin-bottom:20px;
+    border-radius:0 0 13px 13px;
+  }
+  .topbar>div:nth-child(2){flex:1;margin-right:0;min-width:0}
+  .topbar .eyebrow{font-size:7px;letter-spacing:.65px}
+  .topbar h1{font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+  .topbar .header-subtitle{font-size:7px;letter-spacing:.65px;margin-top:4px}
+  .top-actions{gap:6px}
+  .topbar .local-pill{padding:8px}
+  .topbar .logout-btn{padding:8px 9px;font-size:10px}
+}
+@media(max-width:380px){
+  .topbar{padding:9px 8px;gap:7px}
+  .topbar h1{font-size:14px}
+  .topbar .eyebrow,.topbar .header-subtitle{letter-spacing:.35px}
+  .topbar .logout-btn{padding:7px}
+}
