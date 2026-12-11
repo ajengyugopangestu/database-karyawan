@@ -328,8 +328,8 @@ $("logoutButton").addEventListener("click", async () => {
     if (!confirmed) return;
 
     stopSessionMonitoring();
-    if (birthdayNotificationTimer) clearInterval(birthdayNotificationTimer);
-    birthdayNotificationTimer = null;
+    if (notificationRefreshTimer) clearInterval(notificationRefreshTimer);
+    notificationRefreshTimer = null;
     try { await apiRequest("/api/logout", { method: "POST", body: "{}" }); }
     catch (error) { console.error("Logout:", error); }
     currentUser = null;
