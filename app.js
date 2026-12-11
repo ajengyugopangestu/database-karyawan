@@ -95,7 +95,7 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   ctx.beginPath();ctx.moveTo(fx,top+410);ctx.bezierCurveTo(fx+170,top+330,fx+420,top+410,fx+W,top+255);ctx.lineTo(fx+W,top+360);ctx.bezierCurveTo(fx+430,top+470,fx+170,top+480,fx,top+550);ctx.closePath();ctx.fillStyle=blue;ctx.fill();
   ctx.beginPath();ctx.moveTo(fx,top+550);ctx.bezierCurveTo(fx+190,top+470,fx+440,top+510,fx+W,top+390);ctx.lineTo(fx+W,top+H);ctx.lineTo(fx,top+H);ctx.closePath();ctx.fillStyle="#f8faff";ctx.fill();
   drawCompanyLogo(ctx,logo,fx+64,top+58,104);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",fx+194,top+105,430,"bold 27px Arial","#fff");
+  drawCardFitText(ctx,"PT YURA ELEKTRIK",fx+194,top+105,430,"bold 27px Arial","#fff");
   drawCardFitText(ctx,"EMPLOYEE IDENTIFICATION",fx+194,top+151,420,"22px Arial","#e2ebff");
   // Portrait intentionally smaller than the previous version: 44% card width
   const pw=292,ph=338,px=fx+(W-pw)/2,py=top+252;
@@ -111,13 +111,13 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   drawCardFitText(ctx,"EMPLOYEE ID",fx+105,top+914,490,"bold 18px Arial",muted);
   drawCardFitText(ctx,e.nik,fx+105,top+956,490,"bold 29px Arial",ink);
   ctx.fillStyle=deep;ctx.fillRect(fx,top+1050,W,158);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",fx+W/2,top+1110,620,"bold 25px Arial","#fff","center");
+  drawCardFitText(ctx,"PT YURA ELEKTRIK",fx+W/2,top+1110,620,"bold 25px Arial","#fff","center");
   drawCardFitText(ctx,"Together for a Better Tomorrow",fx+W/2,top+1152,620,"italic 21px Arial","#dce9ff","center");
   ctx.restore();
   // BACK: company name, tagline, employee attributes, QR and PeopleDesk system footer
   card(bx);
   ctx.fillStyle=navy;ctx.fillRect(bx,top,W,282);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI",bx+W/2,top+92,620,"bold 34px Arial","#fff","center");
+  drawCardFitText(ctx,"PT YURA ELEKTRIK",bx+W/2,top+92,620,"bold 34px Arial","#fff","center");
   drawCardFitText(ctx,"Together for a Better Tomorrow",bx+W/2,top+145,620,"italic 25px Arial","#e2ebff","center");
   ctx.strokeStyle="#a8bad5";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx+65,top+214);ctx.lineTo(bx+W-65,top+214);ctx.stroke();
   ctx.beginPath();ctx.moveTo(bx,top+282);ctx.bezierCurveTo(bx+210,top+230,bx+470,top+285,bx+W,top+385);ctx.lineTo(bx+W,top+H);ctx.lineTo(bx,top+H);ctx.closePath();ctx.fillStyle="#f8faff";ctx.fill();
@@ -133,7 +133,7 @@ $("downloadMyIdCard").addEventListener("click",async()=>{
   drawCardFitText(ctx,"SCAN FOR PROFILE",bx+340,top+1089,290,"bold 19px Arial","#fff","center");
   // Keep the area above the footer clean; no decorative skyline behind the scan label.
   ctx.fillStyle=deep;ctx.fillRect(bx,top+1132,W,76);
-  drawCardFitText(ctx,"PT PUTRANATA ADI MANDIRI  |  HUMAN RESOURCES",bx+W/2,top+1170,620,"bold 17px Arial","#fff","center");
+  drawCardFitText(ctx,"PT YURA ELEKTRIK  |  HUMAN RESOURCES",bx+W/2,top+1170,620,"bold 17px Arial","#fff","center");
   ctx.restore();
   if(myIdCardPreviewOnly){
    const frontCanvas=$("myIdCardFrontPreview"),backCanvas=$("myIdCardBackPreview");
