@@ -7,14 +7,14 @@
   <meta name="theme-color" content="#172b4d">
   <link rel="icon" type="image/svg+xml" href="/peopledesk-icon-v2-192.svg?v=2">
   <link rel="apple-touch-icon" href="/peopledesk-icon-v2-512.svg?v=2">
-  <title>PeopleDesk | Database Karyawan - PT Putranata Adi Mandiri</title>
+  <title>PeopleDesk | Database Karyawan - PT Yura Elektrik</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="auth-pending"><div class="peopledesk-splash" id="peopledeskSplash" aria-label="PeopleDesk sedang dimuat"><div class="splash-orbit"></div><div class="splash-logo-wrap"><img src="/peopledesk-512.svg" alt="PeopleDesk" class="splash-logo"></div><div class="splash-wordmark"><span>People</span><b>Desk</b></div><div class="splash-caption">PT PUTRANATA ADI MANDIRI</div><div class="splash-loading"><i></i></div></div>
+<body class="auth-pending"><div class="peopledesk-splash" id="peopledeskSplash" aria-label="PeopleDesk sedang dimuat"><div class="splash-orbit"></div><div class="splash-logo-wrap"><img src="/peopledesk-512.svg" alt="PeopleDesk" class="splash-logo"></div><div class="splash-wordmark"><span>People</span><b>Desk</b></div><div class="splash-caption">PT YURA ELEKTRIK</div><div class="splash-loading"><i></i></div></div>
   <section class="login-screen" id="loginScreen">
     <div class="login-card">
-      <div class="brand login-brand"><img class="brand-logo" src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><div><strong>PeopleDesk</strong><small>PT Putranata Adi Mandiri</small></div></div>
+      <div class="brand login-brand"><img class="brand-logo" src="/yura-elektrik-logo.svg" alt="Logo PT Yura Elektrik"><div><strong>PeopleDesk</strong><small>PT Yura Elektrik</small></div></div>
       <div class="eyebrow">HUMAN RESOURCES INFORMATION SYSTEM</div>
       <h1>Selamat datang kembali</h1>
       <p class="login-description">Masuk untuk mengakses dashboard dan data karyawan perusahaan.</p>
@@ -33,7 +33,7 @@
 
   <section class="login-screen" id="recoveryScreen" hidden>
     <div class="login-card">
-      <div class="brand login-brand"><img class="brand-logo" src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><div><strong>PeopleDesk</strong><small>Pemulihan Akun</small></div></div>
+      <div class="brand login-brand"><img class="brand-logo" src="/yura-elektrik-logo.svg" alt="Logo PT Yura Elektrik"><div><strong>PeopleDesk</strong><small>Pemulihan Akun</small></div></div>
       <div class="eyebrow">ACCOUNT RECOVERY</div>
       <div id="requestResetView">
         <h1>Lupa password?</h1>
@@ -72,7 +72,7 @@
     </div>
   </section>
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><img class="brand-logo" src="/api/public-company-logo" alt="Logo PT Putranata Adi Mandiri"><div><strong>Selamat Datang di Database Karyawan</strong><small>Human Resources</small></div></div>
+    <div class="brand"><img class="brand-logo" src="/yura-elektrik-logo.svg" alt="Logo PT Yura Elektrik"><div><strong>Selamat Datang di Database Karyawan</strong><small>Human Resources</small></div></div>
     <div class="nav-label">MENU UTAMA</div>
     <button class="nav-item active" data-page="dashboard" data-manage-only><span>▦</span> Dashboard</button>
     <button class="nav-item" data-page="users" data-admin-only><span>♙</span> Manajemen Pengguna</button>
@@ -97,7 +97,7 @@
   <main class="main">
     <header class="topbar">
       <button class="menu-toggle" id="menuToggle" aria-label="Buka menu">☰</button>
-      <div><div class="eyebrow">DASHBOARD PT PUTRANATA ADI MANDIRI</div><h1 id="pageTitle">Dashboard</h1></div>
+      <div><div class="eyebrow">DASHBOARD PT YURA ELEKTRIK</div><h1 id="pageTitle">Dashboard</h1></div>
       <div class="top-actions"><span class="local-pill"><i></i> <span id="storageStatus">Menghubungkan...</span></span><div class="user-info"><strong id="userName">User</strong><small id="userRole">USER</small></div><div class="avatar" id="userAvatar">HR</div><button class="btn btn-light logout-btn" id="logoutButton" type="button">Keluar</button></div>
     </header>
 
@@ -210,7 +210,7 @@
     <section class="page" id="calendarPage"><div class="welcome"><div><h2>Kalender & Ulang Tahun</h2><p>Kalender ulang tahun karyawan berdasarkan tanggal lahir.</p></div></div><div class="content-card"><div class="calendar-toolbar"><button class="btn btn-light" id="calendarPrev">‹</button><h3 id="calendarMonthTitle"></h3><button class="btn btn-light" id="calendarNext">›</button></div><div class="calendar-grid" id="birthdayCalendar"></div><div class="calendar-selected" id="calendarSelected">Pilih tanggal untuk melihat daftar ulang tahun.</div></div></section>
     <section class="page" id="reportsPage"><div class="welcome"><div><h2>Laporan Karyawan</h2><p>Rekapitulasi data karyawan berdasarkan departemen dan status.</p></div><div class="inline-actions"><button class="btn btn-light" id="printReport">Cetak / Simpan PDF</button><button class="btn btn-primary" id="reportCsv">Export CSV</button></div></div><div class="stats-grid"><article class="stat-card"><div class="stat-label">Total Karyawan</div><div class="stat-value" id="reportTotal">0</div></article><article class="stat-card"><div class="stat-label">Tetap</div><div class="stat-value" id="reportPermanent">0</div></article><article class="stat-card"><div class="stat-label">Kontrak</div><div class="stat-value" id="reportContract">0</div></article><article class="stat-card"><div class="stat-label">Magang</div><div class="stat-value" id="reportIntern">0</div></article></div><div class="content-card"><div class="card-heading"><h3>Rekapitulasi per Departemen</h3></div><div class="table-wrap"><table><thead><tr><th>Departemen</th><th>Total</th><th>Tetap</th><th>Kontrak</th><th>Magang</th></tr></thead><tbody id="reportDepartmentTable"></tbody></table></div></div></section>
     <section class="page" id="idcardPage">
-      <div class="welcome"><div><h2>ID Card Saya</h2><p>ID Card karyawan PT Putranata Adi Mandiri — desain dua sisi.</p></div><button class="btn btn-primary" id="downloadMyIdCard" disabled>Download ID Card (PNG)</button></div>
+      <div class="welcome"><div><h2>ID Card Saya</h2><p>ID Card karyawan PT Yura Elektrik — desain dua sisi.</p></div><button class="btn btn-primary" id="downloadMyIdCard" disabled>Download ID Card (PNG)</button></div>
       <div class="content-card id-card-area">
         <div id="myIdCardLoading" class="empty-state">Memuat data ID Card...</div><div id="myIdCardError" class="form-error" role="alert"></div>
         <div id="myIdCardPreview" class="idcard-preview-wrap" hidden>
@@ -224,7 +224,7 @@
         <p class="id-card-note">Foto, nama, jabatan, departemen, dan Employee ID diambil otomatis dari data akun. QR Code mengarah ke profil karyawan online. Unduhan berisi sisi depan dan belakang.</p>
       </div>
     </section><section class="page" id="profilePage"><div class="welcome"><div><h2>Profil Saya</h2><p>Informasi akun yang sedang login.</p></div></div><div class="content-card profile-card"><div class="profile-identity"><div class="profile-avatar" id="profileAvatar">U</div><div><h3 id="profileFullName">Pengguna</h3><p id="profileUsername"></p><span class="role-chip" id="profileRole">USER</span></div></div></div><div class="content-card" id="myEmployeeProfileCard" data-user-only><div class="card-heading"><div><h3>Data Karyawan Saya</h3><p>Informasi biodata yang terhubung dengan akun Anda.</p></div></div><div class="my-employee-profile"><div class="my-employee-photo"><img id="myEmployeeProfilePhoto" alt="Foto karyawan" hidden><span id="myEmployeeProfileInitials">U</span></div><div class="my-employee-data"><p id="myEmployeeProfileLoading">Memuat data karyawan...</p><p id="myEmployeeProfileError" class="form-error" role="alert"></p><dl id="myEmployeeProfileFields"></dl></div></div></div></section>
-    <section class="page" id="settingsPage"><div class="welcome"><div><h2>Pengaturan</h2><p>Informasi aplikasi dan preferensi notifikasi.</p></div></div><div class="content-card settings-company"><img src="https://putranataadimandiri.com/images/logo-putranata-small.png" alt="Logo PT Putranata Adi Mandiri"><div><h3>PT Putranata Adi Mandiri</h3><p>PeopleDesk — Human Resources Information System</p><small>Database karyawan berbasis Cloudflare D1</small></div></div><div class="content-card"><div class="card-heading"><h3>Ganti Password</h3><p>Gunakan password minimal 6 karakter.</p></div><form id="changePasswordForm" class="password-form"><label>Password Saat Ini<input id="currentPassword" type="password" required autocomplete="current-password"></label><label>Password Baru<input id="newPassword" type="password" minlength="6" required autocomplete="new-password"></label><label>Konfirmasi Password<input id="confirmPassword" type="password" minlength="6" required autocomplete="new-password"></label><div id="passwordChangeError" class="form-error"></div><button class="btn btn-primary" type="submit">Perbarui Password</button></form></div><div class="content-card"><div class="card-heading"><h3>Notifikasi Ulang Tahun</h3><p>Aktifkan notifikasi browser untuk pengingat H-3 dan hari ulang tahun.</p></div><button class="btn btn-primary" id="settingsBirthdayNotify">Aktifkan Notifikasi Browser</button><p class="settings-note">Notifikasi hanya berjalan ketika PeopleDesk terbuka dan sesi login masih aktif.</p></div><div class="content-card"><div class="card-heading"><h3>Informasi Sistem</h3></div><div class="settings-list"><div><span>Penyimpanan</span><strong>Cloudflare D1</strong></div><div><span>Timeout sesi</span><strong>20 menit</strong></div><div><span>Role akun</span><strong id="settingsRole">USER</strong></div></div></div>
+    <section class="page" id="settingsPage"><div class="welcome"><div><h2>Pengaturan</h2><p>Informasi aplikasi dan preferensi notifikasi.</p></div></div><div class="content-card settings-company"><img src="https://putranataadimandiri.com/images/logo-putranata-small.png" alt="Logo PT Yura Elektrik"><div><h3>PT Yura Elektrik</h3><p>PeopleDesk — Human Resources Information System</p><small>Database karyawan berbasis Cloudflare D1</small></div></div><div class="content-card"><div class="card-heading"><h3>Ganti Password</h3><p>Gunakan password minimal 6 karakter.</p></div><form id="changePasswordForm" class="password-form"><label>Password Saat Ini<input id="currentPassword" type="password" required autocomplete="current-password"></label><label>Password Baru<input id="newPassword" type="password" minlength="6" required autocomplete="new-password"></label><label>Konfirmasi Password<input id="confirmPassword" type="password" minlength="6" required autocomplete="new-password"></label><div id="passwordChangeError" class="form-error"></div><button class="btn btn-primary" type="submit">Perbarui Password</button></form></div><div class="content-card"><div class="card-heading"><h3>Notifikasi Ulang Tahun</h3><p>Aktifkan notifikasi browser untuk pengingat H-3 dan hari ulang tahun.</p></div><button class="btn btn-primary" id="settingsBirthdayNotify">Aktifkan Notifikasi Browser</button><p class="settings-note">Notifikasi hanya berjalan ketika PeopleDesk terbuka dan sesi login masih aktif.</p></div><div class="content-card"><div class="card-heading"><h3>Informasi Sistem</h3></div><div class="settings-list"><div><span>Penyimpanan</span><strong>Cloudflare D1</strong></div><div><span>Timeout sesi</span><strong>20 menit</strong></div><div><span>Role akun</span><strong id="settingsRole">USER</strong></div></div></div>
       <div class="content-card google-drive-card" data-manage-only>
         <div class="card-heading">
           <div><h3>Google Drive — Backup Foto Profil</h3><p>Hubungkan akun Google perusahaan dan simpan salinan foto profil karyawan ke folder Drive privat.</p></div>
@@ -379,7 +379,7 @@
         <h2 id="detailTitle">BIODATA KARYAWAN</h2>
         <h3>Informasi</h3>
         <div class="biodata-info"><div class="biodata-avatar" id="detailAvatar"><span id="detailInitials">HR</span><img id="detailPhoto" alt="Foto karyawan" hidden></div><dl id="detailFields"></dl></div>
-        <h3 class="company-name">PT PUTRANATA ADI MANDIRI</h3>
+        <h3 class="company-name">PT YURA ELEKTRIK</h3>
         <ul class="company-details"><li><strong>Divisi</strong><span>:</span><em id="detailDepartment">—</em></li><li><strong>Role</strong><span>:</span><em id="detailPosition">—</em></li></ul>
         <div class="detail-extra" id="detailExtra"></div>
       </div>
