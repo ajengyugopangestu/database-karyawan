@@ -1349,3 +1349,11 @@ td{border-top-color:#eaf0f7}
 .calendar-source-note{font-size:10px;line-height:1.6;color:#8995a7;margin:12px 2px 0}
 @media(max-width:850px){.calendar-holiday-grid{grid-template-columns:1fr}.calendar-grid-modern .calendar-day{min-height:70px;padding:6px}.calendar-grid-modern .calendar-day-events{gap:2px}.calendar-event-chip,.calendar-birthday-chip{font-size:8px;padding:2px 4px}}
 @media(max-width:520px){.calendar-top-controls{padding:14px 12px 3px}.calendar-legend{gap:9px}.calendar-legend>span{font-size:9px}.calendar-toolbar{gap:12px;padding:14px 8px}.calendar-toolbar h3{font-size:15px;min-width:145px}.calendar-grid-modern{gap:3px;padding:0 8px 12px}.calendar-grid-modern .calendar-day{min-height:58px;border-radius:7px;padding:4px 3px;gap:4px}.calendar-grid-modern .calendar-day-number{font-size:11px}.calendar-grid-modern .calendar-day.today .calendar-day-number{width:21px;height:21px;border-radius:6px}.calendar-grid-modern .calendar-weekday{font-size:8px;padding:7px 1px}.calendar-event-chip,.calendar-birthday-chip{font-size:7px;padding:2px 3px}.calendar-selected{margin:0 8px 12px;padding:11px;font-size:11px}.calendar-section-heading h3{font-size:16px}.holiday-card-heading{padding:14px}.calendar-holiday-list{padding:3px 13px}}
+
+/* Navigasi tahun dan gesture swipe daftar libur nasional */
+.calendar-year-navigation{display:flex;align-items:center;gap:8px}
+.calendar-year-nav{width:34px;height:34px;border:1px solid #dce5f1;border-radius:9px;background:#fff;color:#315f9b;font-size:23px;line-height:1;cursor:pointer;transition:background .15s,border-color .15s,opacity .15s}
+.calendar-year-nav:hover:not(:disabled){background:#edf3ff;border-color:#b9cbed}
+.calendar-year-nav:disabled{opacity:.3;cursor:not-allowed}
+#calendarHolidaySwipeArea{touch-action:pan-y;user-select:none}
+@media(max-width:520px){.calendar-year-heading{align-items:flex-start}.calendar-year-navigation{gap:5px}.calendar-year-nav{width:31px;height:31px}.calendar-year-chip{padding:7px 9px}}
