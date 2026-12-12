@@ -932,3 +932,59 @@ button.calendar-day{cursor:pointer}.calendar-day.muted{border:0;background:trans
     border-radius:10px;
   }
 }
+
+
+/* PeopleDesk Modern Corporate Calendar */
+.calendar-main-card{padding:0 0 4px;border-radius:16px;box-shadow:0 8px 28px rgba(23,43,77,.045)}
+.calendar-top-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px 4px;flex-wrap:wrap}
+.calendar-legend{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.calendar-legend>span{display:inline-flex;align-items:center;gap:6px;color:#697991;font-size:11px;font-weight:600}
+.legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend-today{background:#3569e8}.legend-birthday{background:#e6a23c}.legend-national{background:#e36a72}.legend-collective{background:#16a6a0}
+.calendar-toolbar{display:flex;align-items:center;justify-content:center;gap:18px;padding:17px 18px 14px}
+.calendar-toolbar h3{margin:0;min-width:190px;text-align:center;text-transform:capitalize;font:800 18px 'Plus Jakarta Sans';color:#172b4d}
+.calendar-nav-btn{width:36px;height:36px;border:1px solid #e5eaf2;background:#fff;border-radius:10px;color:#315a9c;font-size:23px;line-height:1;cursor:pointer;transition:.15s}
+.calendar-nav-btn:hover{background:#edf3ff;border-color:#cbd9f5}
+.calendar-grid-modern{grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;padding:0 20px 18px}
+.calendar-grid-modern .calendar-weekday{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#8b98ac;padding:9px 3px}
+.calendar-grid-modern .calendar-day{min-width:0;min-height:91px;border:1px solid #e9edf4;border-radius:11px;padding:9px 8px;background:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:6px;transition:border-color .15s,background .15s,transform .15s}
+.calendar-grid-modern button.calendar-day:hover{border-color:#9bb4ed;background:#f8faff;transform:translateY(-1px)}
+.calendar-grid-modern .calendar-day-number{font-size:13px;font-weight:700;color:#35445d}
+.calendar-grid-modern .calendar-day.today{border:1.5px solid #3569e8;background:#f1f5ff;box-shadow:inset 0 0 0 1px rgba(53,105,232,.05)}
+.calendar-grid-modern .calendar-day.today .calendar-day-number{width:25px;height:25px;display:grid;place-items:center;background:#3569e8;color:#fff;border-radius:8px;margin:-3px 0 0 -3px}
+.calendar-grid-modern .calendar-day.has-birthday{background:#fffaf1}
+.calendar-grid-modern .calendar-day.has-national{border-color:#f0c7ca;background:#fff8f8}
+.calendar-grid-modern .calendar-day.has-collective{border-color:#b8e5e2;background:#f3fbfa}
+.calendar-grid-modern .calendar-day.calendar-empty{border:0;background:transparent;min-height:0}
+.calendar-day-events{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-width:0}
+.calendar-event-chip,.calendar-birthday-chip{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:5px;padding:3px 5px;font-size:9px;font-weight:700}
+.calendar-event-chip.national{background:#fde9ea;color:#b94e57}.calendar-event-chip.collective{background:#def5f2;color:#16847e}
+.calendar-birthday-chip{background:#fff0d4;color:#9a6b19}
+.calendar-selected{margin:0 20px 16px;padding:14px 16px;background:#f7f9fc;border:1px solid #edf0f5;border-radius:10px;line-height:1.9;color:#53627a;font-size:12px}
+.calendar-detail-tag{display:inline-block;border-radius:5px;padding:2px 7px;font-size:10px;font-weight:700}.calendar-detail-tag.national{background:#fde9ea;color:#b94e57}.calendar-detail-tag.collective{background:#def5f2;color:#16847e}
+.calendar-holiday-section{margin-top:24px}
+.calendar-section-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:0 0 14px}
+.calendar-eyebrow{font-size:9px;font-weight:800;letter-spacing:.14em;color:#6480b2}
+.calendar-section-heading h3{font:800 18px 'Plus Jakarta Sans';color:#172b4d;margin:5px 0}
+.calendar-section-heading p{font-size:11px;color:#7d899d;margin:0}
+.calendar-year-chip{background:#edf3ff;color:#315fbd;padding:7px 12px;border-radius:9px;font-size:12px;font-weight:800}
+.calendar-holiday-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.calendar-holiday-card{background:#fff;border:1px solid #e8edf4;border-radius:14px;overflow:hidden;box-shadow:0 6px 22px rgba(23,43,77,.035)}
+.holiday-card-heading{display:flex;align-items:center;gap:12px;padding:17px 18px;border-bottom:1px solid #edf0f5}
+.holiday-card-heading h4{margin:0 0 4px;color:#263751;font:700 13px 'Plus Jakarta Sans'}
+.holiday-card-heading p{margin:0;color:#8793a6;font-size:10px}
+.holiday-card-icon{width:35px;height:35px;border-radius:10px;display:grid;place-items:center;font-size:18px}
+.national-icon{background:#fff0f0;color:#c85d66}.collective-icon{background:#e6f8f5;color:#168d85}
+.calendar-holiday-list{padding:4px 17px}
+.holiday-list-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f0f2f6}
+.holiday-list-item:last-child{border-bottom:0}
+.holiday-date-block{width:43px;min-width:43px;height:45px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.holiday-date-block strong{font:800 16px 'Plus Jakarta Sans';line-height:1.1}
+.holiday-date-block small{text-transform:uppercase;font-size:9px;font-weight:800;margin-top:3px}
+.holiday-date-block.national-date{background:#fff0f0;color:#bd5962}.holiday-date-block.collective-date{background:#e7f8f5;color:#16877f}
+.holiday-list-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
+.holiday-list-copy strong{font-size:11px;line-height:1.45;color:#34445d;font-weight:700}
+.holiday-list-copy small{font-size:10px;color:#929daf}
+.calendar-source-note{font-size:10px;line-height:1.6;color:#8995a7;margin:12px 2px 0}
+@media(max-width:850px){.calendar-holiday-grid{grid-template-columns:1fr}.calendar-grid-modern .calendar-day{min-height:70px;padding:6px}.calendar-grid-modern .calendar-day-events{gap:2px}.calendar-event-chip,.calendar-birthday-chip{font-size:8px;padding:2px 4px}}
+@media(max-width:520px){.calendar-top-controls{padding:14px 12px 3px}.calendar-legend{gap:9px}.calendar-legend>span{font-size:9px}.calendar-toolbar{gap:12px;padding:14px 8px}.calendar-toolbar h3{font-size:15px;min-width:145px}.calendar-grid-modern{gap:3px;padding:0 8px 12px}.calendar-grid-modern .calendar-day{min-height:58px;border-radius:7px;padding:4px 3px;gap:4px}.calendar-grid-modern .calendar-day-number{font-size:11px}.calendar-grid-modern .calendar-day.today .calendar-day-number{width:21px;height:21px;border-radius:6px}.calendar-grid-modern .calendar-weekday{font-size:8px;padding:7px 1px}.calendar-event-chip,.calendar-birthday-chip{font-size:7px;padding:2px 3px}.calendar-selected{margin:0 8px 12px;padding:11px;font-size:11px}.calendar-section-heading h3{font-size:16px}.holiday-card-heading{padding:14px}.calendar-holiday-list{padding:3px 13px}}
