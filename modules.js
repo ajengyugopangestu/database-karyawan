@@ -11,6 +11,28 @@
     $("positionTable").innerHTML=pos.size?[...pos.entries()].sort().map(x=>{const p=x[0].split("|||");return "<tr><td>"+escapeHTML(p[0])+"</td><td>"+escapeHTML(p[1])+"</td><td>"+x[1]+"</td></tr>";}).join(""):"<tr><td colspan=3>Belum ada data.</td></tr>";
   }
   const holidayCalendarData={
+    2025:{
+      national:[
+        ["2025-01-01","Tahun Baru 2025 Masehi"],["2025-01-27","Isra Mikraj Nabi Muhammad S.A.W."],
+        ["2025-01-29","Tahun Baru Imlek 2576 Kongzili"],["2025-03-29","Hari Suci Nyepi (Tahun Baru Saka 1947)"],
+        ["2025-03-31","Hari Raya Idul Fitri 1446 Hijriah"],["2025-04-01","Hari Raya Idul Fitri 1446 Hijriah"],
+        ["2025-04-18","Wafat Yesus Kristus"],["2025-04-20","Kebangkitan Yesus Kristus (Paskah)"],
+        ["2025-05-01","Hari Buruh Internasional"],["2025-05-12","Hari Raya Waisak 2569 BE"],
+        ["2025-05-29","Kenaikan Yesus Kristus"],["2025-06-01","Hari Lahir Pancasila"],
+        ["2025-06-06","Hari Raya Idul Adha 1446 Hijriah"],["2025-06-27","1 Muharam Tahun Baru Islam 1447 Hijriah"],
+        ["2025-08-17","Proklamasi Kemerdekaan Republik Indonesia"],["2025-09-05","Maulid Nabi Muhammad S.A.W."],
+        ["2025-12-25","Kelahiran Yesus Kristus"]
+      ],
+      collective:[
+        ["2025-01-28","Cuti Bersama Tahun Baru Imlek 2576 Kongzili"],["2025-03-28","Cuti Bersama Hari Suci Nyepi"],
+        ["2025-04-02","Cuti Bersama Idul Fitri 1446 Hijriah"],["2025-04-03","Cuti Bersama Idul Fitri 1446 Hijriah"],
+        ["2025-04-04","Cuti Bersama Idul Fitri 1446 Hijriah"],["2025-04-07","Cuti Bersama Idul Fitri 1446 Hijriah"],
+        ["2025-05-13","Cuti Bersama Hari Raya Waisak 2569 BE"],["2025-05-30","Cuti Bersama Kenaikan Yesus Kristus"],
+        ["2025-06-09","Cuti Bersama Hari Raya Idul Adha 1446 Hijriah"],["2025-08-18","Cuti Bersama HUT ke-80 Kemerdekaan Republik Indonesia"],
+        ["2025-12-26","Cuti Bersama Kelahiran Yesus Kristus"]
+      ]
+    },
+
     2026:{
       national:[
         ["2026-01-01","Tahun Baru 2026 Masehi"],["2026-01-16","Isra Mikraj Nabi Muhammad S.A.W."],
@@ -86,12 +108,6 @@
     ...Object.values(holidayCalendarData).flatMap(year=>year.collective).filter(x=>x[0]===value).map(x=>({type:"collective",title:x[1]}))
   ];
   let cursor=new Date(new Date().getFullYear(),new Date().getMonth(),1);
-  function renderHolidayLists(){
-    const national=$("calendarHolidayNational"),collective=$("calendarHolidayCollective");
-    const row=(item,type)=>{const dt=new Date(item[0]+"T00:00:00");return "<div class=\"holiday-list-item\"><div class=\"holiday-date-block "+type+"\"><strong>"+dt.getDate()+"</strong><small>"+dt.toLocaleDateString("id-ID",{month:"short"}).replace(".","")+"</small></div><div class=\"holiday-list-copy\"><strong>"+escapeHTML(item[1])+"</strong><small>"+dt.toLocaleDateString("id-ID",{weekday:"long"})+"</small></div></div>";};
-    national.innerHTML=holidayCalendarData.national.map(x=>row(x,"national-date")).join("");
-    collective.innerHTML=holidayCalendarData.collective.map(x=>row(x,"collective-date")).join("");
-  }
   function renderCalendar(){
     const y=cursor.getFullYear(),m=cursor.getMonth();
     $("calendarMonthTitle").textContent=cursor.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
