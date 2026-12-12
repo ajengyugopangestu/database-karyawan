@@ -10,18 +10,71 @@
     $("departmentTable").innerHTML=deps.length?deps.map(x=>"<tr><td>"+escapeHTML(x[0])+"</td><td>"+x[1]+"</td></tr>").join(""):"<tr><td colspan=2>Belum ada data.</td></tr>";
     $("positionTable").innerHTML=pos.size?[...pos.entries()].sort().map(x=>{const p=x[0].split("|||");return "<tr><td>"+escapeHTML(p[0])+"</td><td>"+escapeHTML(p[1])+"</td><td>"+x[1]+"</td></tr>";}).join(""):"<tr><td colspan=3>Belum ada data.</td></tr>";
   }
+  const holidayCalendarData={
+    national:[
+      ["2026-01-01","Tahun Baru 2026 Masehi"],["2026-01-16","Isra Mikraj Nabi Muhammad S.A.W."],
+      ["2026-02-17","Tahun Baru Imlek 2577 Kongzili"],["2026-03-19","Hari Suci Nyepi (Tahun Baru Saka 1948)"],
+      ["2026-03-21","Hari Raya Idul Fitri 1447 Hijriah"],["2026-03-22","Hari Raya Idul Fitri 1447 Hijriah"],
+      ["2026-04-03","Wafat Yesus Kristus"],["2026-04-05","Kebangkitan Yesus Kristus (Paskah)"],
+      ["2026-05-01","Hari Buruh Internasional"],["2026-05-14","Kenaikan Yesus Kristus"],
+      ["2026-05-27","Hari Raya Idul Adha 1447 Hijriah"],["2026-05-31","Hari Raya Waisak 2570 BE"],
+      ["2026-06-01","Hari Lahir Pancasila"],["2026-06-16","1 Muharam Tahun Baru Islam 1448 H"],
+      ["2026-08-17","Proklamasi Kemerdekaan Republik Indonesia"],["2026-08-25","Maulid Nabi Muhammad S.A.W."],
+      ["2026-12-25","Kelahiran Yesus Kristus"]
+    ],
+    collective:[
+      ["2026-02-16","Cuti Bersama Tahun Baru Imlek 2577 Kongzili"],["2026-03-18","Cuti Bersama Hari Suci Nyepi"],
+      ["2026-03-20","Cuti Bersama Idul Fitri 1447 Hijriah"],["2026-03-23","Cuti Bersama Idul Fitri 1447 Hijriah"],
+      ["2026-03-24","Cuti Bersama Idul Fitri 1447 Hijriah"],["2026-05-15","Cuti Bersama Kenaikan Yesus Kristus"],
+      ["2026-05-28","Cuti Bersama Idul Adha 1447 Hijriah"],["2026-12-24","Cuti Bersama Kelahiran Yesus Kristus"]
+    ]
+  };
+  const calendarDateLabel=value=>new Date(value+"T00:00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const calendarEventsFor=value=>[
+    ...holidayCalendarData.national.filter(x=>x[0]===value).map(x=>({type:"national",title:x[1]})),
+    ...holidayCalendarData.collective.filter(x=>x[0]===value).map(x=>({type:"collective",title:x[1]}))
+  ];
   let cursor=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+  function renderHolidayLists(){
+    const national=$("calendarHolidayNational"),collective=$("calendarHolidayCollective");
+    const row=(item,type)=>{const dt=new Date(item[0]+"T00:00:00");return "<div class=\"holiday-list-item\"><div class=\"holiday-date-block "+type+"\"><strong>"+dt.getDate()+"</strong><small>"+dt.toLocaleDateString("id-ID",{month:"short"}).replace(".","")+"</small></div><div class=\"holiday-list-copy\"><strong>"+escapeHTML(item[1])+"</strong><small>"+dt.toLocaleDateString("id-ID",{weekday:"long"})+"</small></div></div>";};
+    national.innerHTML=holidayCalendarData.national.map(x=>row(x,"national-date")).join("");
+    collective.innerHTML=holidayCalendarData.collective.map(x=>row(x,"collective-date")).join("");
+  }
   function renderCalendar(){
-    const y=cursor.getFullYear(),m=cursor.getMonth();$("calendarMonthTitle").textContent=cursor.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
-    const labels=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];let out=labels.map(x=>"<div class=calendar-weekday>"+x+"</div>").join("");
-    for(let i=0;i<new Date(y,m,1).getDay();i++)out+="<div class=\"calendar-day muted\"></div>";
-    const total=new Date(y,m+1,0).getDate(),now=new Date();
-    for(let d=1;d<=total;d++){const n=employees.filter(e=>{if(!e.birthDate)return false;const p=e.birthDate.split("-").map(Number);return p[1]===m+1&&p[2]===d;}).length;const today=now.getFullYear()===y&&now.getMonth()===m&&now.getDate()===d;out+="<button class=\"calendar-day "+(today?"today ":"")+(n?"has-birthday":"")+"\" data-day=\""+d+"\"><span>"+d+"</span>"+(n?"<small>"+n+" ulang tahun</small>":"")+"</button>";}
-    $("birthdayCalendar").innerHTML=out;$("calendarSelected").textContent="Pilih tanggal untuk melihat ulang tahun karyawan.";
+    const y=cursor.getFullYear(),m=cursor.getMonth();
+    $("calendarMonthTitle").textContent=cursor.toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+    const labels=["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
+    let out=labels.map(x=>"<div class=\"calendar-weekday\">"+x+"</div>").join("");
+    const offset=(new Date(y,m,1).getDay()+6)%7,total=new Date(y,m+1,0).getDate(),now=new Date();
+    for(let i=0;i<offset;i++)out+="<div class=\"calendar-day calendar-empty\" aria-hidden=\"true\"></div>";
+    for(let d=1;d<=total;d++){
+      const value=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+      const birthdays=employees.filter(e=>{if(!e.birthDate)return false;const p=e.birthDate.split("-").map(Number);return p[1]===m+1&&p[2]===d;});
+      const holidays=calendarEventsFor(value),today=now.getFullYear()===y&&now.getMonth()===m&&now.getDate()===d;
+      const classes=["calendar-day",today?"today":"",birthdays.length?"has-birthday":"",holidays.some(e=>e.type==="national")?"has-national":"",holidays.some(e=>e.type==="collective")?"has-collective":""].filter(Boolean).join(" ");
+      const chips=(holidays.length?holidays.map(e=>"<small class=\"calendar-event-chip "+e.type+"\">"+(e.type==="national"?"Libur":"Cuti")+"</small>").join(""):"")+(birthdays.length?"<small class=\"calendar-birthday-chip\">🎂 "+birthdays.length+" ulang tahun</small>":"");
+      out+="<button type=\"button\" class=\""+classes+"\" data-day=\""+d+"\" aria-label=\""+calendarDateLabel(value)+"\"><span class=\"calendar-day-number\">"+d+"</span>"+(chips?"<span class=\"calendar-day-events\">"+chips+"</span>":"")+"</button>";
+    }
+    const cells=offset+total;for(let i=cells;i%7!==0;i++)out+="<div class=\"calendar-day calendar-empty\" aria-hidden=\"true\"></div>";
+    $("birthdayCalendar").innerHTML=out;
+    if(!$("calendarHolidayNational").dataset.loaded){renderHolidayLists();$("calendarHolidayNational").dataset.loaded="1";}
+    $("calendarSelected").textContent="Pilih tanggal untuk melihat ulang tahun dan informasi hari libur.";
   }
   $("calendarPrev").addEventListener("click",()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()-1,1);renderCalendar();});
   $("calendarNext").addEventListener("click",()=>{cursor=new Date(cursor.getFullYear(),cursor.getMonth()+1,1);renderCalendar();});
-  $("birthdayCalendar").addEventListener("click",ev=>{const b=ev.target.closest("[data-day]");if(!b)return;const d=Number(b.dataset.day),m=cursor.getMonth();const list=employees.filter(e=>{if(!e.birthDate)return false;const p=e.birthDate.split("-").map(Number);return p[1]===m+1&&p[2]===d;});const date=new Date(cursor.getFullYear(),m,d).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});$("calendarSelected").innerHTML="<strong>"+date+"</strong><br>"+(list.length?list.map(e=>escapeHTML(e.name)+" — "+escapeHTML(e.department||"")).join("<br>"):"Tidak ada ulang tahun pada tanggal ini.");});
+  $("calendarToday").addEventListener("click",()=>{const n=new Date();cursor=new Date(n.getFullYear(),n.getMonth(),1);renderCalendar();});
+  $("birthdayCalendar").addEventListener("click",ev=>{
+    const b=ev.target.closest("[data-day]");if(!b)return;
+    const d=Number(b.dataset.day),m=cursor.getMonth(),y=cursor.getFullYear(),value=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const list=employees.filter(e=>{if(!e.birthDate)return false;const p=e.birthDate.split("-").map(Number);return p[1]===m+1&&p[2]===d;});
+    const events=calendarEventsFor(value),parts=[];
+    parts.push("<strong>"+calendarDateLabel(value)+"</strong>");
+    if(events.length)parts.push(events.map(e=>"<span class=\"calendar-detail-tag "+e.type+"\">"+(e.type==="national"?"Libur Nasional":"Cuti Bersama")+"</span> "+escapeHTML(e.title)).join("<br>"));
+    if(list.length)parts.push("<strong>🎂 Ulang tahun</strong><br>"+list.map(e=>escapeHTML(e.name)+" — "+escapeHTML(e.department||"")).join("<br>"));
+    if(!events.length&&!list.length)parts.push("Tidak ada hari libur atau ulang tahun pada tanggal ini.");
+    $("calendarSelected").innerHTML=parts.join("<br>");
+  });
   function renderReports(){
     $("reportTotal").textContent=employees.length;$("reportPermanent").textContent=employees.filter(e=>e.status==="Tetap").length;$("reportContract").textContent=employees.filter(e=>e.status==="Kontrak").length;$("reportIntern").textContent=employees.filter(e=>e.status==="Magang").length;
     const deps=countBy("department");$("reportDepartmentTable").innerHTML=deps.length?deps.map(x=>{const list=employees.filter(e=>(e.department||"Belum diisi").trim()===x[0]);return "<tr><td>"+escapeHTML(x[0])+"</td><td>"+list.length+"</td><td>"+list.filter(e=>e.status==="Tetap").length+"</td><td>"+list.filter(e=>e.status==="Kontrak").length+"</td><td>"+list.filter(e=>e.status==="Magang").length+"</td></tr>";}).join(""):"<tr><td colspan=5>Belum ada data.</td></tr>";
