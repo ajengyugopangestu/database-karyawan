@@ -11,28 +11,79 @@
     $("positionTable").innerHTML=pos.size?[...pos.entries()].sort().map(x=>{const p=x[0].split("|||");return "<tr><td>"+escapeHTML(p[0])+"</td><td>"+escapeHTML(p[1])+"</td><td>"+x[1]+"</td></tr>";}).join(""):"<tr><td colspan=3>Belum ada data.</td></tr>";
   }
   const holidayCalendarData={
-    national:[
-      ["2026-01-01","Tahun Baru 2026 Masehi"],["2026-01-16","Isra Mikraj Nabi Muhammad S.A.W."],
-      ["2026-02-17","Tahun Baru Imlek 2577 Kongzili"],["2026-03-19","Hari Suci Nyepi (Tahun Baru Saka 1948)"],
-      ["2026-03-21","Hari Raya Idul Fitri 1447 Hijriah"],["2026-03-22","Hari Raya Idul Fitri 1447 Hijriah"],
-      ["2026-04-03","Wafat Yesus Kristus"],["2026-04-05","Kebangkitan Yesus Kristus (Paskah)"],
-      ["2026-05-01","Hari Buruh Internasional"],["2026-05-14","Kenaikan Yesus Kristus"],
-      ["2026-05-27","Hari Raya Idul Adha 1447 Hijriah"],["2026-05-31","Hari Raya Waisak 2570 BE"],
-      ["2026-06-01","Hari Lahir Pancasila"],["2026-06-16","1 Muharam Tahun Baru Islam 1448 H"],
-      ["2026-08-17","Proklamasi Kemerdekaan Republik Indonesia"],["2026-08-25","Maulid Nabi Muhammad S.A.W."],
-      ["2026-12-25","Kelahiran Yesus Kristus"]
-    ],
-    collective:[
-      ["2026-02-16","Cuti Bersama Tahun Baru Imlek 2577 Kongzili"],["2026-03-18","Cuti Bersama Hari Suci Nyepi"],
-      ["2026-03-20","Cuti Bersama Idul Fitri 1447 Hijriah"],["2026-03-23","Cuti Bersama Idul Fitri 1447 Hijriah"],
-      ["2026-03-24","Cuti Bersama Idul Fitri 1447 Hijriah"],["2026-05-15","Cuti Bersama Kenaikan Yesus Kristus"],
-      ["2026-05-28","Cuti Bersama Idul Adha 1447 Hijriah"],["2026-12-24","Cuti Bersama Kelahiran Yesus Kristus"]
-    ]
+    2026:{
+      national:[
+        ["2026-01-01","Tahun Baru 2026 Masehi"],["2026-01-16","Isra Mikraj Nabi Muhammad S.A.W."],
+        ["2026-02-17","Tahun Baru Imlek 2577 Kongzili"],["2026-03-19","Hari Suci Nyepi (Tahun Baru Saka 1948)"],
+        ["2026-03-21","Hari Raya Idul Fitri 1447 Hijriah"],["2026-03-22","Hari Raya Idul Fitri 1447 Hijriah"],
+        ["2026-04-03","Wafat Yesus Kristus"],["2026-04-05","Kebangkitan Yesus Kristus (Paskah)"],
+        ["2026-05-01","Hari Buruh Internasional"],["2026-05-14","Kenaikan Yesus Kristus"],
+        ["2026-05-27","Hari Raya Idul Adha 1447 Hijriah"],["2026-05-31","Hari Raya Waisak 2570 BE"],
+        ["2026-06-01","Hari Lahir Pancasila"],["2026-06-16","1 Muharam Tahun Baru Islam 1448 H"],
+        ["2026-08-17","Proklamasi Kemerdekaan Republik Indonesia"],["2026-08-25","Maulid Nabi Muhammad S.A.W."],
+        ["2026-12-25","Kelahiran Yesus Kristus"]
+      ],
+      collective:[
+        ["2026-02-16","Cuti Bersama Tahun Baru Imlek 2577 Kongzili"],["2026-03-18","Cuti Bersama Hari Suci Nyepi"],
+        ["2026-03-20","Cuti Bersama Idul Fitri 1447 Hijriah"],["2026-03-23","Cuti Bersama Idul Fitri 1447 Hijriah"],
+        ["2026-03-24","Cuti Bersama Idul Fitri 1447 Hijriah"],["2026-05-15","Cuti Bersama Kenaikan Yesus Kristus"],
+        ["2026-05-28","Cuti Bersama Idul Adha 1447 Hijriah"],["2026-12-24","Cuti Bersama Kelahiran Yesus Kristus"]
+      ]
+    },
+    2027:{
+      national:[
+        ["2027-01-01","Tahun Baru 2027 Masehi"],["2027-01-05","Isra Mikraj Nabi Muhammad S.A.W. 1448 Hijriah"],
+        ["2027-02-06","Tahun Baru Imlek 2578 Kongzili"],["2027-03-08","Hari Suci Nyepi (Tahun Baru Saka 1949)"],
+        ["2027-03-10","Hari Raya Idul Fitri 1448 Hijriah"],["2027-03-11","Hari Raya Idul Fitri 1448 Hijriah"],
+        ["2027-03-26","Wafat Yesus Kristus"],["2027-03-28","Kebangkitan Yesus Kristus (Paskah)"],
+        ["2027-05-01","Hari Buruh Internasional"],["2027-05-06","Kenaikan Yesus Kristus"],
+        ["2027-05-17","Hari Raya Idul Adha 1448 Hijriah"],["2027-05-20","Hari Raya Waisak 2571 BE"],
+        ["2027-06-01","Hari Lahir Pancasila"],["2027-06-06","1 Muharam Tahun Baru Islam 1449 Hijriah"],
+        ["2027-08-15","Maulid Nabi Muhammad S.A.W."],["2027-08-17","Proklamasi Kemerdekaan Republik Indonesia"],
+        ["2027-12-25","Kelahiran Yesus Kristus"],["2027-12-26","Isra Mikraj Nabi Muhammad S.A.W. 1449 Hijriah"]
+      ],
+      collective:[
+        ["2027-02-05","Cuti Bersama Tahun Baru Imlek 2578 Kongzili"],["2027-03-09","Cuti Bersama Hari Raya Idul Fitri 1448 Hijriah"],
+        ["2027-03-12","Cuti Bersama Hari Raya Idul Fitri 1448 Hijriah"],["2027-03-15","Cuti Bersama Hari Raya Idul Fitri 1448 Hijriah"],
+        ["2027-03-25","Cuti Bersama Wafat Yesus Kristus"],["2027-05-18","Cuti Bersama Hari Raya Idul Adha 1448 Hijriah"],
+        ["2027-05-19","Cuti Bersama Hari Raya Waisak 2571 BE"],["2027-12-24","Cuti Bersama Kelahiran Yesus Kristus"]
+      ]
+    }
   };
+  let holidayListYear=new Date().getFullYear()>=2027?2027:2026;
+  function renderHolidayLists(){
+    const national=$("calendarHolidayNational"),collective=$("calendarHolidayCollective"),data=holidayCalendarData[holidayListYear];
+    if(!data)return;
+    const row=(item,type)=>{const dt=new Date(item[0]+"T00:00:00");return "<div class=\"holiday-list-item\"><div class=\"holiday-date-block "+type+"\"><strong>"+dt.getDate()+"</strong><small>"+dt.toLocaleDateString("id-ID",{month:"short"}).replace(".","")+"</small></div><div class=\"holiday-list-copy\"><strong>"+escapeHTML(item[1])+"</strong><small>"+dt.toLocaleDateString("id-ID",{weekday:"long"})+"</small></div></div>";};
+    national.innerHTML=data.national.map(x=>row(x,"national-date")).join("");
+    collective.innerHTML=data.collective.map(x=>row(x,"collective-date")).join("");
+    $("calendarHolidayYear").textContent=holidayListYear;
+    $("calendarHolidayYearDescription").textContent="Daftar resmi hari libur dan cuti bersama Indonesia tahun "+holidayListYear+".";
+    $("calendarNationalCount").textContent=data.national.length+" hari yang ditetapkan pemerintah";
+    $("calendarCollectiveCount").textContent=data.collective.length+" hari yang ditetapkan pemerintah";
+    $("calendarHolidaySource").textContent="Sumber: SKB 3 Menteri tentang Hari Libur Nasional dan Cuti Bersama Tahun "+holidayListYear+". Pelaksanaan cuti bersama di perusahaan swasta mengikuti kebijakan perusahaan. Geser daftar ke kiri atau kanan untuk berpindah tahun.";
+    $("calendarHolidayPrevYear").disabled=!holidayCalendarData[holidayListYear-1];
+    $("calendarHolidayNextYear").disabled=!holidayCalendarData[holidayListYear+1];
+  }
+  function changeHolidayYear(direction){
+    const next=holidayListYear+direction;
+    if(!holidayCalendarData[next])return;
+    holidayListYear=next;renderHolidayLists();
+  }
+  $("calendarHolidayPrevYear").addEventListener("click",()=>changeHolidayYear(-1));
+  $("calendarHolidayNextYear").addEventListener("click",()=>changeHolidayYear(1));
+  (function bindHolidayYearSwipe(){
+    const area=$("calendarHolidaySwipeArea");let startX=0,startY=0;
+    area.addEventListener("touchstart",event=>{if(!event.touches.length)return;startX=event.touches[0].clientX;startY=event.touches[0].clientY;},{passive:true});
+    area.addEventListener("touchend",event=>{if(!event.changedTouches.length)return;const dx=event.changedTouches[0].clientX-startX,dy=event.changedTouches[0].clientY-startY;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25)changeHolidayYear(dx<0?1:-1);},{passive:true});
+    let pointerX=null;
+    area.addEventListener("pointerdown",event=>{if(event.pointerType==="mouse")pointerX=event.clientX;});
+    area.addEventListener("pointerup",event=>{if(pointerX===null)return;const dx=event.clientX-pointerX;pointerX=null;if(Math.abs(dx)>85)changeHolidayYear(dx<0?1:-1);});
+  })();
   const calendarDateLabel=value=>new Date(value+"T00:00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   const calendarEventsFor=value=>[
-    ...holidayCalendarData.national.filter(x=>x[0]===value).map(x=>({type:"national",title:x[1]})),
-    ...holidayCalendarData.collective.filter(x=>x[0]===value).map(x=>({type:"collective",title:x[1]}))
+    ...Object.values(holidayCalendarData).flatMap(year=>year.national).filter(x=>x[0]===value).map(x=>({type:"national",title:x[1]})),
+    ...Object.values(holidayCalendarData).flatMap(year=>year.collective).filter(x=>x[0]===value).map(x=>({type:"collective",title:x[1]}))
   ];
   let cursor=new Date(new Date().getFullYear(),new Date().getMonth(),1);
   function renderHolidayLists(){
